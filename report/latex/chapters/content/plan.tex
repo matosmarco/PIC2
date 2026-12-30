@@ -1,0 +1,174 @@
+% Chapter 5. Include with \input in the report.
+% The main preamble needs booktabs, tabularx and float.
+% The schedule uses standard mathematical symbols and requires no graphics files.
+
+\chapter{Dissertation Work Plan}
+\label{chap:dissertation_work_plan}
+
+\section{Research Tasks}
+\label{sec:dissertation_research_tasks}
+
+The study applies the methodology of Chapter~\ref{chap:methodology}
+to simulated neurostimulation for epilepsy. The seven tasks in
+Table~\ref{tab:dissertation_work_plan} link memory length to closed-loop
+performance and real-time feasibility.
+
+\begingroup
+\setlength{\intextsep}{6pt}
+\begin{table}[H]
+    \centering
+    \caption{Research tasks and planned analyses.}
+    \label{tab:dissertation_work_plan}
+    \renewcommand{\baselinestretch}{1}\small
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+        \toprule
+        \textbf{Task} & \textbf{Scope and methods} \\
+        \midrule
+        T1 & \textbf{Literature review and problem refinement.}
+        Assess methods for fractional-order identification, model approximation,
+        robust MPC and certification. Refine the assumptions in
+        Section~\ref{subsec:expected-fidelity-real-time-feasibility}. \\
+        \addlinespace[3pt]
+        T2 & \textbf{Reference system selection and characterization.}
+Select a suitable nonlinear model of seizure dynamics.
+Specify stimulation and observation channels, sampling
+period, control objectives, and constraints. Simulate
+seizure onset, sustained activity, and recovery. \\
+        \addlinespace[3pt]
+        T3 & \textbf{Model identification.}
+        Fit linear predictors with different fractional orders and memory lengths.
+        Use disjoint training and validation sets to compare simple truncation with refitting.
+        Consider reduced-order or data-driven alternatives only if they preserve
+        the physical outputs and convex mpQP structure. \\
+        \addlinespace[3pt]
+        T4 & \textbf{MPC formulation and implementation.}
+        Check convexity, feasibility, size, sparsity and conditioning of
+        sparse and condensed QPs. Fix initialization and solver settings.
+        Cross-check solutions with a second solver. \\
+        \addlinespace[3pt]
+        T5 & \textbf{Complexity analysis and certification.}
+        Measure preparation and solve times separately. Analyze working-set
+        sequences to bound iterations and arithmetic work. Assess worst-case execution time. \\
+        \addlinespace[3pt]
+        T6 & \textbf{Evaluation and selection.}
+        Compare one-step and multi-step errors, closed-loop cost and constraint
+        violations. Test sensitivity to model mismatch and validate selected
+        controllers in independent scenarios. \\
+        \addlinespace[3pt]
+        T7 & \textbf{Writing and validation.}
+        Document the theory, implementations and experiments. Verify reproducibility,
+        distinguish observations from guarantees and discuss limitations and future work. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+\endgroup
+
+The selection rule in~\eqref{eq:methodology_restricted_model_selection}
+minimizes mean closed-loop cost subject to limits on multi-step prediction
+error, observed constraint violations and certified worst-case execution time.
+
+\section{Research Schedule and Milestones}
+\label{sec:dissertation_research_schedule}
+
+Figure~\ref{fig:dissertation_gantt_chart} shows the six-month schedule.
+The February pilot (T5) uses the free response as the QP parameter and measures
+how the time and storage needed to certify iteration bounds vary with
+history length. By the end of March, T4 extends the memory--QP experiment
+in Section~\ref{sec:fos_discussion_implications_mpc}
+to nonzero prehistory.
+\begingroup
+\setlength{\intextsep}{8pt}
+\begin{figure}[H]
+    \centering
+    \renewcommand{\baselinestretch}{1}\small
+    \renewcommand{\arraystretch}{1.16}
+    \setlength{\tabcolsep}{8pt}
+    \newcommand{\wpTask}{\ensuremath{\bullet}}
+    \newcommand{\wpMark}{\ensuremath{\diamond}}
+    \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X*{6}{>{\centering\arraybackslash}p{.044\linewidth}}@{}}
+        \toprule
+        \multicolumn{2}{@{}l}{\textbf{Task or milestone}} &
+        \textbf{Feb} & \textbf{Mar} & \textbf{Apr} &
+        \textbf{May} & \textbf{Jun} & \textbf{Jul} \\
+        \midrule
+        T1 & Literature review and refinement
+           & \wpTask & \wpTask &         &         &         &         \\
+        T2 & Reference system selection and characterization
+           & \wpTask & \wpTask &         &         &         &         \\
+        T3 & Predictive modeling and identification
+           &         & \wpTask & \wpTask &         &         &         \\
+        T4 & MPC formulation and implementation
+           & \wpTask & \wpTask & \wpTask & \wpTask &         &         \\
+        T5 & Complexity analysis and certification
+           & \wpTask &         & \wpTask & \wpTask & \wpTask &         \\
+        T6 & Closed-loop evaluation and model selection
+           &         &         &         & \wpTask & \wpTask & \wpTask \\
+        T7 & Writing and final validation
+           & \wpTask & \wpTask & \wpTask & \wpTask & \wpTask & \wpTask \\
+        \midrule
+        M1 & Reference system defined and memory--QP tests complete
+           &         & \wpMark &         &         &         &         \\
+        M2 & Predictors and MPC controllers verified
+           &         &         &         & \wpMark &         &         \\
+        M3 & Computational assessment complete
+           &         &         &         &         & \wpMark &         \\
+        M4 & Dissertation submission
+           &         &         &         &         &         & \wpMark \\
+        \bottomrule
+    \end{tabularx}
+    \caption[Research schedule and milestones.]{Research schedule. Filled circles denote activity and open diamonds mark milestones.}
+    \label{fig:dissertation_gantt_chart}
+\end{figure}
+\endgroup
+
+The benchmarks in Chapters~2
+and~\ref{chap:expected_results_preliminary_experiments}
+allow T4 and T5 to begin before the neural reference
+model becomes available.
+From April to June, T5 compares certification effort across free-response
+domains and checks timing bounds for the chosen solver and platform.
+T6 examines how budgets and tolerances affect model selection
+and compares closed-loop cost with certified execution time.
+
+\section{Risks and Fallbacks}
+\label{sec:dissertation_risks_fallbacks}
+
+Simulation provides the primary data. Electroencephalography (EEG)
+recordings would support an additional comparison.
+Table~\ref{tab:dissertation_risks} summarizes the main risks and responses.
+
+\begingroup
+\setlength{\intextsep}{6pt}
+\begin{table}[H]
+    \centering
+    \caption{Main risks, review dates and fallback measures.}
+    \label{tab:dissertation_risks}
+    \renewcommand{\baselinestretch}{1}\small
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.244\linewidth}
+        l>{\raggedright\arraybackslash}X@{}}
+        \toprule
+        \textbf{Risk} & \textbf{Review point} & \textbf{Fallback} \\
+        \midrule
+        Certification exceeds time or memory limits & End of February &
+        Test shorter horizons or smaller models. Report
+        empirical timings separately for uncertified cases. \\
+        \addlinespace[4pt]
+        No access to EEG recordings & End of February &
+        Use simulated reference trajectories for identification
+        and evaluation. Restrict conclusions to simulated data. \\
+        \addlinespace[4pt]
+        No suitable neural model available & M1 (March) &
+        Use the three-state system of
+        Chapter~\ref{chap:expected_results_preliminary_experiments}
+        as an interim benchmark. Repeat the experiments once
+        a suitable neural model becomes available. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+\endgroup
+
+If no candidate qualifies, the analysis will report which criteria each
+model fails and distinguish observed deadline overruns from cases
+where the available bounds leave compliance unresolved.

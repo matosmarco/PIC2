@@ -1,0 +1,165 @@
+% !TEX root = ../main.tex
+% Requires \usepackage{longtable,array,booktabs}
+\chapter*{List of Symbols}
+\begingroup
+\renewcommand{\arraystretch}{1.3}
+\setlength{\extrarowheight}{1pt}
+\section*{Sets, operators and general notation}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.60\textwidth}@{}}
+$\mathbb{R},\ \mathbb{R}_{>0},\ \mathbb{R}_{\geq0}$ & Real, positive real and nonnegative real numbers \\
+$\mathbb{Z}_{\geq0},\ \mathbb{N}_{>0}$ & Nonnegative integers and positive integers \\
+$\mathbb{E}[\cdot]$ & Expected value \\
+$(\cdot)^\top$ & Transpose \\
+$\succ,\ \succeq$ & Positive definite and positive semidefinite ordering \\
+$I_m$ & Identity matrix of dimension $m$ \\
+$0_{p\times q}$ & Zero matrix of size $p\times q$ \\
+$\mathbf{1}_q$ & Vector of ones in $\mathbb{R}^q$ \\
+$\otimes,\ \odot$ & Kronecker product and Hadamard product \\
+$\|e\|_W^2$ & Weighted quadratic form $e^\top We$ \\
+$\|\cdot\|_2,\ \|\cdot\|_\infty$ & Euclidean and infinity norms for vectors, and corresponding induced norms for matrices \\
+$[\cdot]_+$ & Componentwise positive part \\
+$|\cdot|$ & Absolute value or set cardinality \\
+$\rho(\cdot)$ & Spectral radius \\
+$\lambda_{\max}(\cdot)$ & Largest eigenvalue \\
+$\operatorname{diag}(\cdot)$ & (Block-)diagonal matrix \\
+$\operatorname{nnz}(\cdot),\ \operatorname{dens}(\cdot)$ & Number of nonzero entries and matrix density \\
+$\kappa_2(\cdot)$ & Condition number in the 2-norm \\
+\end{longtable}
+\section*{Indices and dimensions}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.60\textwidth}@{}}
+$t$ & Sampling instant \\
+$k$ & Prediction step or discrete-time index \\
+$i,\ j,\ q,\ r,\ s$ & Component, lag, sample, repetition and instance indices \\
+$\ell$ & Solver iteration index \\
+$N$ & Prediction horizon \\
+$L$ & Retained memory length or model order \\
+$n_x,\ n_u$ & State and input dimensions \\
+$n_z,\ n_\theta,\ n_\phi$ & Decision, online-parameter and model-parameter dimensions \\
+$m,\ n_L$ & Numbers of QP inequalities and tested memory lengths, respectively \\
+$m_g,\ m_c$ & Numbers of inequality and equality constraints \\
+$m_x,\ m_u$ & Numbers of state and input constraints per stage \\
+$m_X,\ m_U$ & Numbers of stacked state and input constraints \\
+$p$ & Number of equality constraints in the sparse LTI benchmark \\
+$N_{\mathrm{sim}}$ & Number of closed-loop or simulation steps \\
+\end{longtable}
+\section*{System and predictive models}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.60\textwidth}@{}}
+$x(t),\ x_k,\ u(t),\ u_k$ & State and control input \\
+$\hat{x}_k,\ \hat{x}_{k\mid t}$ & Predicted state \\
+$\hat{x}_{1\mid k}^{(L)}$ & One-step prediction with memory length $L$ \\
+$u_{k\mid t}$ & Predicted control input \\
+$x_k^{\mathrm{ref}},\ x_k^{\mathrm{full}}$ & Reference state and full-history state \\
+$x_k^{(L)}$ & State of the model with memory length $L$ \\
+$\xi,\ \Xi$ & History and history space \\
+$\mathcal{H}$ & History-update map \\
+$f_{\mathrm{ref}},\ \hat{f}_{\phi,L}$ & Reference and candidate predictive maps \\
+$\phi,\ \mathcal{P}_L$ & Model parameter vector and its admissible set \\
+$A,\ B$ & State (coupling) matrix and input matrix \\
+$\alpha,\ \alpha_i$ & Fractional-order vector and order of state $i$ \\
+$\Delta^{\alpha}$ & Gr\"unwald--Letnikov fractional difference operator \\
+$\psi(\alpha_i,j),\ \Psi_j(\alpha)$ & Lag coefficient and diagonal lag-weight matrix \\
+$A_j$ & Lag matrix \\
+$h$ & Sampling interval of the fractional difference \\
+$z_k^{(L)}$ & Augmented state (stacked history) \\
+$F_L,\ G_L,\ C_L$ & Augmented state, input and output matrices \\
+$e_{L,k}$ & One-step truncation residual \\
+$d_k^{(L)}$ & Free-run truncation error \\
+$r_{i,L},\ R_L,\ r_L$ & Omitted coefficient mass (scalar, diagonal matrix, maximum) \\
+$g_\infty,\ g_L$ & Equilibrium gains of the full and truncated models \\
+$\beta$ & Norm $\|I_3+A\|_\infty$ \\
+\end{longtable}
+\newpage
+\section*{MPC formulation}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.60\textwidth}@{}}
+$U,\ U^\star$ & Stacked input sequence and optimal input sequence \\
+$X$ & Stacked predicted states \\
+$\mathcal{X},\ \mathcal{U}$ & Admissible state and input sets \\
+$J_N$ & Finite-horizon MPC cost \\
+$Q,\ R,\ P$ & State, input and terminal weighting matrices \\
+$\bar{Q},\ \bar{R}$ & Block-diagonal horizon weighting matrices \\
+$u_{\mathrm{fb}}$ & Fallback input \\
+$\Phi,\ \Gamma,\ \Phi_L,\ \Gamma_L$ & History (state) and input prediction matrices \\
+$w,\ w_L$ & Free response \\
+$p_k^{\mathrm u}$ & Forced response at step $k$ \\
+$z_t^{(L)}$ & Retained state history at instant $t$ \\
+$z_{\mathrm{s}}$ & Sparse-formulation decision vector \\
+$G_x,\ b_x,\ G_u,\ b_u$ & Stacked state and input constraint data \\
+$D_x,\ D_u,\ d$ & Physical state and input constraint matrices and bound vector \\
+$g_x(\cdot),\ g_u(\cdot)$ & State and input constraint residual functions \\
+\end{longtable}
+\section*{Optimization and solvers}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.60\textwidth}@{}}
+$z,\ z^\star$ & Decision vector and minimizer \\
+$\theta,\ \Theta,\ \Theta_{\phi,L}$ & Online parameter and parameter domains \\
+$J(z;\theta),\ g(z;\theta),\ c(z;\theta)$ & Objective, inequality and equality functions \\
+$H,\ H_{\mathrm{c}},\ H_L$ & QP Hessian and condensed Hessians \\
+$f(\theta),\ f_{\mathrm{c}},\ f(w_L),\ f_L$ & Linear cost vectors \\
+$G,\ G_{\mathrm{c}},\ G_{\mathrm{qp},L}$ & Inequality-constraint matrices \\
+$b(\theta),\ b_{\mathrm{c}},\ h,\ h(w_L),\ h_L$ & Inequality-bound vectors \\
+$f_0,\ b_0,\ M_f,\ M_b$ & Affine parameterization data of the mpQP \\
+$\lambda,\ \lambda^\star,\ \lambda_{\mathrm{eq}}$ & Lagrange multipliers \\
+$s,\ \mu$ & Slack vector and barrier parameter \\
+$\mathcal{W},\ \mathcal{W}^{(\ell)}$ & Working set \\
+$\eta$ & Projected-gradient step size \\
+$\Pi_{\mathcal{C}(\theta)},\ \mathcal{C}(\theta)$ & Projection operator and feasible set \\
+$A_{\mathrm{eq}},\ b_{\mathrm{eq}}$ & Equality-constraint matrix and vector \\
+$\underline{z},\ \overline{z}$ & Lower and upper variable bounds \\
+$d^{(\ell)},\ \mathcal{F}$ & Search direction and free-variable index set \\
+$K^{(\ell)},\ K_f$ & Reduced and final KKT matrices \\
+\end{longtable}
+\section*{Model selection, timing and certification}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.60\textwidth}@{}}
+$\mathcal{S},\ \mathrm{HW}$ & Solver implementation and hardware platform \\
+$\mathcal{M}_{\mathrm{mpQP}},\ \mathcal{M}_{\mathrm{eval}}$ & Candidate set and subset with complete evaluations \\
+$\widehat{\mathcal{C}}_{\mathrm{adm}},\ (\phi^\star,L^\star)$ & Admissible candidate set and selected predictor \\
+$J_{\mathrm{cl}},\ V_{\mathrm{cl}}$ & Mean closed-loop cost and maximum observed constraint violation \\
+$\delta,\ \varepsilon$ & Prediction-error and violation tolerances \\
+$\mathcal{B},\ \mathcal{B}(t)$ & Uniform and per-sample computation budgets \\
+$T_s,\ T_{\mathrm{other}}$ & Sampling period and time reserved for other operations \\
+$T_{\mathrm{prep}},\ T_{\mathrm{solve}},\ T_{\mathrm{online}}$ & Preparation, solver and total online times \\
+$T_{\mathrm{WCET}}$ & Worst-case execution time \\
+$\overline{T}_{\mathrm{online}},\ \overline{T}_{\mathrm{prep}},\ \overline{T}_{\mathrm{solve}}$ & Certified upper bounds on execution times \\
+$\omega,\ \Omega(\theta)$ & Execution condition and its admissible set \\
+$q,\ \mathcal{I}_\Theta$ & Problem instance and set of admissible instances \\
+$N_{\mathrm{iter}},\ N_{\max}$ & Iteration count and worst-case iteration count \\
+$C_{\mathrm{op}},\ C_{\max},\ C_{\mathrm{init}},\ C_\ell$ & Arithmetic workload: total, worst-case, initialization, per iteration \\
+$\nu(w)$ & Iteration count as a function of the free response \\
+$\Theta_L,\ \Theta_L^w$ & History domain and its image under $\Phi_L$ \\
+$\mathcal{W}_{\mathrm{cov}}$ & Set covering all compared free responses \\
+$\mathcal{P}_{\mathrm{ws}}(\theta)$ & Working-set sequence \\
+\end{longtable}
+\section*{Identification and evaluation}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.60\textwidth}@{}}
+$\mathcal{D},\ \mathcal{D}_N$ & One-step and horizon data distributions \\
+$\mathbf{v},\ v_j$ & Prescribed input sequence and input \\
+$E_{\mathrm{pred}},\ E_{\mathrm{pred}}^{(j)},\ E_{\mathrm{pred},N}$ & One-step, step-$j$ and aggregate prediction errors \\
+$\widehat{E}_{\mathrm{pred}},\
+\widehat{E}_{\mathrm{pred}}^{(j)},\
+\widehat{E}_{\mathrm{pred},N}$ &
+Sample estimates of one-step, step-$j$ and aggregate prediction errors \\
+$\rho_N$ & Error aggregation function \\
+$W,\ W_{\mathrm{id}}$ & Error and identification weighting matrices \\
+$\mathcal{L}$ & Set of candidate memory lengths or model orders \\
+$\hat{\phi}_L$ & Identified parameter vector \\
+$\mathcal{R}_L,\ \lambda_{\mathrm{id}}$ & Regularization function and weight \\
+$M_{\mathrm{tr}},\ M_{\mathrm{ev}},\ M_N$ & Numbers of training samples and evaluation windows \\
+$M_{\mathrm{c}},\ M_{\mathrm{r}}$ & Numbers of timed instances and repetitions \\
+$\Sigma,\ \sigma$ & Scenario set and scenario \\
+$\ell_{\mathrm{cl}},\ \ell_{\mathrm{f}}$ & Closed-loop stage and terminal costs \\
+$\mathrm{RMSE}_{\mathrm{free}},\ \mathrm{RMSE}_N,\ E_{\max}$ & Free-run error, $N$-step error and peak error \\
+\end{longtable}
+\section*{Numerical experiments}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.60\textwidth}@{}}
+$A_{\mathrm{G}},\ M_s,\ A_s$ & Gaussian matrix, sparsity mask and resulting state matrix \\
+$T_{\mathrm{med}},\ \tau_{\mathrm{iter}}$ & Median solve time and time per iteration \\
+$p_k,\ v_k$ & Position and velocity (double integrator) \\
+$A_d,\ B_d$ & Discretized double-integrator matrices \\
+$\Theta_0,\ \Theta_{\mathrm{grid}}$ & Initial-state domain and sampling grid \\
+$N_{\mathrm{iter}}^{\mathrm{num}},\ N_{\mathrm{iter}}^{\mathrm{ex}},\ N_{\max}^{\mathrm{grid}},\ N_{\max}^{\mathrm{emp}}$ & Numerical, exact, grid and empirical iteration counts \\
+$T_{\max}^{\mathrm{emp}}$ & Largest observed total time \\
+$\Delta_H,\ \Delta_G$ & Largest entrywise change in Hessian and constraint matrix \\
+$y_t,\ y_{\mathrm{ref}}$ & Reference-system output and target baseline \\
+$b,\ c$ & Stimulation and observation channel vectors \\
+$q_y,\ r_u$ & Output-tracking and control-effort weights \\
+\end{longtable}
+\endgroup

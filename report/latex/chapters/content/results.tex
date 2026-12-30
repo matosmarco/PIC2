@@ -1,0 +1,507 @@
+\chapter{Preliminary and Expected Results}
+\label{chap:expected_results_preliminary_experiments}
+
+In the synthetic three-state benchmark, prediction errors
+decrease across the tested memory lengths even after the
+condensed Hessian and constraint matrix become invariant.
+The experiments relate these changes to computational
+requirements and closed-loop performance.
+
+\section{Preliminary Numerical Experiments}
+\label{sec:preliminary_numerical_experiments}
+
+\subsection{Fractional-Order System and Simulation Setup}
+\label{subsec:fos_simulation_setup}
+
+The synthetic system $\Delta^\alpha x_{k+1}=Ax_k+Bu_k$
+in~\eqref{eq:background-fos-dynamics} has states $x_k\in\mathbb R^3$
+and inputs $u_k\in\mathbb R$ at $k\in\mathbb Z_{\geq0}$. Its parameters are
+\begin{equation}
+\label{eq:preliminary_fos_matrices}
+    A=\begin{bmatrix}
+    -0.40&0.08&0\\ 0.04&-0.48&0.05\\ 0&0.06&-0.58
+    \end{bmatrix},\quad
+    B=\begin{bmatrix}0.20\\-0.15\\0.12\end{bmatrix},\quad
+    \alpha=\begin{bmatrix}0.65\\0.80\\0.90\end{bmatrix},\quad
+    x_0=\begin{bmatrix}0.60\\-0.30\\0.40\end{bmatrix},
+\end{equation}
+where $A\in\mathbb R^{3\times3}$ couples adjacent
+states, $B\in\mathbb R^{3\times1}$ maps the input to the states,
+and $\alpha\in(0,1)^3$ assigns distinct memory weights
+in~\eqref{eq:background-fos-vector-difference}. The system has no
+physiological calibration.
+
+The MATLAB simulation uses a unit sampling interval, zero prehistory
+($x_k=0$ for $k<0$), and $N_{\mathrm{sim}}=180$ open-loop updates.
+Starting at $k=0$, the input takes successive values $0$, $0.9$,
+$-0.5$, and $0.6$ for $20$, $55$, $55$, and $50$ updates, respectively.
+This sequence tests both transients and sustained excitation.
+
+\subsection{Full-History and Finite-Memory Predictors}
+\label{subsec:full_history_finite_memory_predictors}
+
+For $i\in\{1,2,3\}$, the simulation evaluates the
+fractional-difference coefficients using
+\begin{equation}
+\label{eq:preliminary_fractional_coefficient_recursion}
+    \psi(\alpha_i,0)=1,\qquad
+    \psi(\alpha_i,j)=\frac{j-1-\alpha_i}{j}\psi(\alpha_i,j-1),
+    \quad j\in\mathbb N_{>0}.
+\end{equation}
+This recurrence avoids the explicit factorials and
+products in Section~\ref{subsec:discrete_time_fos}. The lag matrices $A_j\in\mathbb R^{3\times3}$
+in~\eqref{eq:background-fos-recursive-matrices} satisfy
+\[
+ A_0=A+\operatorname{diag}(\alpha)=
+ \begin{bmatrix}0.25&0.08&0\\0.04&0.32&0.05\\0&0.06&0.32\end{bmatrix},
+ \qquad
+ A_j=-\operatorname{diag}\bigl(\psi(\alpha_i,j+1)\bigr)_{i=1}^{3},
+ \quad j\geq1.
+\]
+At $k=0,\ldots,179$, the reference and the truncated model propagate
+their own states according to
+\begin{equation}
+\label{eq:preliminary_truncated_history}
+ x_{k+1}^{\mathrm{full}}=\sum_{j=0}^{k} A_jx_{k-j}^{\mathrm{full}}+Bu_k,
+ \qquad
+ x_{k+1}^{(L)}=\sum_{j=0}^{\min(k,L-1)} A_jx_{k-j}^{(L)}+Bu_k,
+\end{equation}
+where $x_k^{\mathrm{full}},x_k^{(L)}\in\mathbb R^3$
+share $x_0$ and zero prehistory. The memory length
+$L\in\mathbb N_{>0}$ counts the current state and up to $L-1$ past states.
+Only $L$ varies over $\mathcal L=\{1,2,5,10,20,40,80\}$.
+
+At $L=1$, the predictor is LTI with transition matrix $A_0$. Both
+trajectories agree through $k=L$, hence over the full run for $L\geq180$.
+At $L=10$, the physical output
+$x_k^{\mathrm{aug}}=C_{10}z_k^{(10)}\in\mathbb R^3$
+of~\eqref{eq:background-fos-augmented-dynamics} satisfies
+$\max_{0\leq k\leq180}\|x_k^{\mathrm{aug}}-x_k^{(10)}\|_\infty
+\approx1.67\times10^{-16}$, consistent with floating-point rounding.
+
+\subsection{State Trajectories and Error Propagation}
+\label{subsec:effect_memory_truncation_trajectories}
+\label{subsec:fos_local_accumulated_error}
+
+The first two states deviate most from the reference during transients
+and constant excitation (Figure~\ref{fig:fos_state_trajectories}).
+At $L=2,10,40$, the first state's peak absolute errors are $0.1162$,
+$0.0436$, and $0.0116$. The third state has weaker long-lag weights. Coupling,
+history, and excitation also influence its smaller errors.
+
+The one-step prediction $\hat x_{1\mid k}^{(L)}\in\mathbb R^3$
+uses reference states. Its residual $e_{L,k+1}\in\mathbb R^3$ drives
+the free-run error $d_k^{(L)}=x_k^{\mathrm{full}}-x_k^{(L)}\in\mathbb R^3$.
+Subtracting the updates in~\eqref{eq:preliminary_truncated_history} gives
+\begin{align}
+ e_{L,k+1}&=x_{k+1}^{\mathrm{full}}-\hat x_{1\mid k}^{(L)}
+      =\sum_{j=L}^{k} A_jx_{k-j}^{\mathrm{full}},
+      \label{eq:preliminary_local_truncation_residual}\\
+ d_{k+1}^{(L)}&=\sum_{j=0}^{\min(k,L-1)}A_jd_{k-j}^{(L)}+e_{L,k+1},
+      \qquad d_0^{(L)}=0,
+      \label{eq:preliminary_error_propagation}
+\end{align}
+where an empty sum equals zero. Past errors may
+reinforce or partly cancel the residual. At $L=10$, both norms peak
+at $k=86$ (Figure~\ref{fig:fos_local_accumulated_error}). The peak
+trajectory error, $0.044421$, is $1.92$ times the peak residual, $0.023103$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{chapters/content/fos_truncation_figures/01_state_trajectories.pdf}
+    \caption{Open-loop input and state trajectories for the reference and three memory lengths.}
+    \label{fig:fos_state_trajectories}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{chapters/content/fos_truncation_figures/03_local_accumulated_error.pdf}
+    \caption{Local residual $\|e_{10,k}\|_2$ and free-run error
+    $\|d_k^{(10)}\|_2$. The plot sets $e_{10,0}=0$ at initialization.}
+    \label{fig:fos_local_accumulated_error}
+\end{figure}
+
+\subsection{Free-Run and Horizon Prediction Errors}
+\label{subsec:fos_memory_fidelity_tradeoff}
+
+Including the initial state gives the free-run root-mean-square error (RMSE) and peak error
+\begin{equation}
+\label{eq:preliminary_fos_rmse}
+ \mathrm{RMSE}_{\mathrm{free}}(L)
+ =\sqrt{\frac{\sum_{k=0}^{N_{\mathrm{sim}}}\|d_k^{(L)}\|_2^2}
+                   {3(N_{\mathrm{sim}}+1)}},
+ \qquad E_{\max}(L)=\max_{0\leq k\leq N_{\mathrm{sim}}}\|d_k^{(L)}\|_2.
+\end{equation}
+
+For $N\in\{1,10,20\}$, the $M_N=181-N$ windows start from the
+reference histories at $t=0,\ldots,180-N$.
+The predictor computes $\hat x_{j\mid t}^{(L)}\in\mathbb R^3$ for
+steps $j=1,\ldots,N$ using the prescribed inputs and no new measurements.
+Choosing $W=I_3/3$ and the mean for $\rho_N$
+in~\eqref{eq:methodology_multistep_prediction_error} gives
+\begin{equation}
+\label{eq:preliminary_window_rmse}
+ \mathrm{RMSE}_N(L)=
+ \sqrt{\frac{1}{3NM_N}\sum_{t=0}^{M_N-1}\sum_{j=1}^{N}
+ \left\|x_{t+j}^{\mathrm{full}}-\hat x_{j\mid t}^{(L)}\right\|_2^2}
+ =\sqrt{\widehat E_{\mathrm{pred},N}(\phi,L)},
+\end{equation}
+where $\phi$ fixes $A$, $B$, and $\alpha$.
+At $N=1$ the differences equal the local residuals in~\eqref{eq:preliminary_local_truncation_residual}.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Errors over 181 free-run states and 180, 171, and 161 windows for $N=1,10,20$.}
+    \label{tab:fos_memory_fidelity_results}
+    \small
+    \setlength{\tabcolsep}{6pt}
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{rrrrrrr}
+      \toprule
+      $L$ & $3L$ & $\mathrm{RMSE}_{\mathrm{free}}$ & $E_{\max}$ &
+       $\mathrm{RMSE}_1$ & $\mathrm{RMSE}_{10}$ & $\mathrm{RMSE}_{20}$\\
+      \midrule
+       1 &   3 & 0.054802 & 0.163185 & 0.043214 & 0.053996 & 0.055404\\
+       2 &   6 & 0.039018 & 0.121453 & 0.026392 & 0.037167 & 0.038838\\
+       5 &  15 & 0.021663 & 0.072755 & 0.012448 & 0.019187 & 0.020887\\
+      10 &  30 & 0.012388 & 0.044421 & 0.006520 & 0.010242 & 0.011572\\
+      20 &  60 & 0.006454 & 0.024296 & 0.003186 & 0.005065 & 0.005840\\
+      40 & 120 & 0.003152 & 0.011690 & 0.001485 & 0.002392 & 0.002778\\
+      80 & 240 & 0.001328 & 0.004981 & 0.000633 & 0.001000 & 0.001119\\
+      \bottomrule
+    \end{tabular}
+\end{table}
+
+All five measures decrease with $L$ in Table~\ref{tab:fos_memory_fidelity_results}.
+From $L=2$ to $L=40$, the free-run RMSE drops by $91.9\%$.
+At $L=10$, the 20-step RMSE exceeds the one-step value by $77.5\%$.
+At $L=1$, it even exceeds the free-run value. Overlapping windows
+weight the interior samples more heavily than the endpoints.
+
+\ifdefined\ShowHistoryCounts
+\noindent\textbf{Direct simulation cost.}
+Counting each matrix--state product once gives
+\begin{align}
+ C_{\mathrm{hist}}^{\mathrm{full}}&=\sum_{k=1}^{N_{\mathrm{sim}}}k
+   =\frac{N_{\mathrm{sim}}(N_{\mathrm{sim}}+1)}2=16\,290,
+   \label{eq:preliminary_full_history_count}\\
+ C_{\mathrm{hist}}(L)&=\sum_{k=1}^{N_{\mathrm{sim}}}\min(k,L)
+   =mN_{\mathrm{sim}}-\frac{m(m-1)}2,
+   \label{eq:preliminary_truncated_history_count}\\
+ \eta_{\mathrm{hist}}(L)&=C_{\mathrm{hist}}(L)/C_{\mathrm{hist}}^{\mathrm{full}},
+   \label{eq:preliminary_relative_history_count}
+\end{align}
+where $m=\min(L,N_{\mathrm{sim}})$. The full count
+grows quadratically in $N_{\mathrm{sim}}$, and the count for fixed $L$
+grows linearly. Increasing $L$ from 2 to 40 raises the count from 359
+to 6\,420 (Figure~\ref{fig:fos_memory_fidelity_tradeoff}).
+The products have different costs because only $A_0$ couples states.
+The counts omit QP preparation, solution, and feedback operations.
+\begin{figure}[!htbp]
+ \centering
+ \includegraphics[width=\linewidth]{chapters/content/fos_truncation_figures/02_memory_fidelity.pdf}
+ \caption{Free-run RMSE and relative number of matrix--state products in direct simulation.}
+ \label{fig:fos_memory_fidelity_tradeoff}
+\end{figure}
+\fi
+
+\subsection{Effect of the Omitted History}
+\label{subsec:fos_omitted_history}
+
+Zero prehistory delays the first possible error to $k=L+1$.
+For this system, all $A_j$ have nonnegative entries.
+Equation~\eqref{eq:preliminary_fractional_coefficient_recursion}
+gives the omitted coefficient mass
+\begin{equation}
+\label{eq:preliminary_lag_tail}
+ r_{i,L}=\sum_{q=0}^{L}\psi(\alpha_i,q)
+    =\prod_{q=1}^L\left(1-\frac{\alpha_i}{q}\right),\qquad
+ R_L=\operatorname{diag}(r_{1,L},r_{2,L},r_{3,L})
+    =\sum_{j=L}^{\infty}A_j,
+\end{equation}
+where $r_{i,L}\in(0,1)$ tends to zero since
+$\log r_{i,L}\leq-\alpha_i\sum_{q=1}^L1/q$.
+Thus $\sum_{j=0}^{\infty}A_j=I_3+A$.
+For a constant unit input and a constant state history
+extending indefinitely into the past, the equilibrium
+gains are $g_\infty=-A^{-1}B$ and
+$g_L=(R_L-A)^{-1}B$ in $\mathbb R^3$.
+The relative error $\|g_L-g_\infty\|_2/\|g_\infty\|_2$
+is $14.5\%$ at $L=10$ and $4.4\%$ at $L=80$.
+This calculation uses a separate constant-history
+assumption.
+
+Let $\beta=\|I_3+A\|_\infty=0.68$ denote the maximum absolute row sum.
+For $\|x_0\|_\infty=0.6$ and $|u_k|\leq0.9$, induction gives
+$\|x_k^{\mathrm{full}}\|_\infty\leq0.6$ since $0.68(0.6)+0.2(0.9)=0.588$.
+Nonnegativity and~\eqref{eq:preliminary_error_propagation} yield
+\begin{equation}
+\label{eq:preliminary_uniform_error}
+ \|e_{L,k+1}\|_\infty\leq0.6r_L,\qquad
+ \|d_k^{(L)}\|_\infty\leq\frac{0.6r_L}{1-\beta},
+ \qquad r_L=\max_{1\leq i\leq3}r_{i,L}.
+\end{equation}
+The retained terms contribute at most $\beta\max_{0\leq s\leq k}
+\|d_s^{(L)}\|_\infty$ under the stated assumptions.
+
+\section{Discussion and Implications for MPC}
+\label{sec:fos_discussion_implications_mpc}
+
+\subsection{Memory Length and the Condensed QP}
+\label{subsec:preliminary_memory_qp}
+
+With known history, the three formulations in
+Section~\ref{subsec:sparse_condensed_mpc} use
+$N(3L+1)$ decision variables with augmented states,
+$4N$ with physical states, and $N$ after full condensing.
+
+An independent numerical experiment tests $N\in\{10,20\}$ and
+$L\in\mathcal L_N=\mathcal L\cup\{N-2,N-1,N\}$ with $Q=P=I_3$ and $R=0.1$.
+The controller enforces $\|\hat x_{j+1}\|_\infty\leq1$ and
+$|u_j|\leq0.1$ for $j=0,\ldots,N-1$. These bounds apply to future
+predictions and actions.
+
+For $X=\Gamma_L U+w_L$ in~\eqref{eq:methodology_free_response},
+$\Gamma_L\in\mathbb R^{3N\times N}$ and $w_L\in\mathbb R^{3N}$ give
+\begin{equation}
+\label{eq:preliminary_condensed_data}
+ H_L=2(\Gamma_L^\top\Gamma_L+0.1I_N),\quad
+ G_{\mathrm{qp},L}=[\Gamma_L^\top,-\Gamma_L^\top,I_N,-I_N]^\top,
+ \quad f_L=2\Gamma_L^\top w_L,
+\end{equation}
+where $H_L\in\mathbb R^{N\times N}$,
+$G_{\mathrm{qp},L}\in\mathbb R^{8N\times N}$, and $f_L\in\mathbb R^N$.
+The factor two follows from $\tfrac12 U^\top H_LU$ in~\eqref{eq:methodology_candidate_qp}.
+The largest absolute entries of $H_L-H_{80}$ and
+$G_{\mathrm{qp},L}-G_{\mathrm{qp},80}$ define $\Delta_H$ and $\Delta_G$, respectively.
+
+\begin{table}[!htbp]
+ \centering
+ \caption{Condensed matrices relative to $L=80$ immediately below and at $L=N-1$.}
+ \label{tab:preliminary_qp_invariance}
+ \small
+ \begin{tabular}{rrrrrr}
+ \toprule
+ $N$ & $L$ & $3L$ & $3N$ & $\Delta_H$ & $\Delta_G$\\
+ \midrule
+ 10 &  8 & 24 & 30 & $7.8871\times10^{-4}$ & $1.4474\times10^{-3}$\\
+ 10 &  9 & 27 & 30 & 0 & 0\\
+ 20 & 18 & 54 & 60 & $2.1449\times10^{-4}$ & $4.0797\times10^{-4}$\\
+ 20 & 19 & 57 & 60 & 0 & 0\\
+ \bottomrule
+ \end{tabular}
+\end{table}
+
+Table~\ref{tab:preliminary_qp_invariance} compares
+the history and free-response dimensions, $3L$ and
+$3N$, respectively, immediately below and at the
+threshold. All tested $L\geq N-1$ yield
+$\Delta_H=\Delta_G=0$, as
+Proposition~\ref{prop:invariance} predicts.
+The Hessian condition number therefore remains constant. For the row ordering
+in~\eqref{eq:preliminary_condensed_data}, the constraints take the form
+$G_{\mathrm{qp},L}U\leq h_L(w_L)$, with
+\[
+ h_L(w_L)=
+ \begin{bmatrix}
+ (\mathbf{1}_{3N}-w_L)^\top &
+ (\mathbf{1}_{3N}+w_L)^\top &
+ 0.1\mathbf{1}_{2N}^\top
+ \end{bmatrix}^{\top}\in\mathbb{R}^{8N},
+\]
+where $\mathbf{1}_q$ denotes the vector of ones
+in $\mathbb{R}^q$ for $q\in\mathbb{N}_{>0}$.
+For the history generated by $u_k=0.1$ for $k=0,\ldots,74$,
+$N=10$ and $t=75$ give
+$\|w_9-w_{80}\|_\infty\approx0.005703$ and
+$\|f_9-f_{80}\|_\infty\approx0.003887$.
+Over $[-1,1]^{3L}$, the maximum of $\|w_L\|_\infty$ equals
+$\|\Phi_L\|_\infty$, which increases from $0.5870$ at $L=9$
+to $0.6573$ at $L=80$ for $N=10$.
+
+For this system, the lag matrices have nonnegative entries and
+$\sum_{j=0}^{\infty}A_j=I_3+A$ by the binomial series. For any history in $[-1,1]^{3L}$
+and any admissible input, the next prediction satisfies
+$\|\hat{x}_{k+1}\|_\infty\leq\|I_3+A\|_\infty+
+0.1\|B\|_\infty=0.70<1$.
+Induction extends this bound to the entire horizon. Only input bounds
+can become active in the nominal QP, although the solver still checks
+the state inequalities.
+
+\subsection{Solver Iterations and Computation Time}
+\label{subsec:preliminary_memory_timing}
+
+The benchmark uses 15 windows from each of 12
+full-history trajectories and 180 independent uniform
+draws from $[-1,1]^{240}$. All trajectories share
+$x_0$ and zero prehistory. The first uses $u_k=0.1$
+and the other eleven use independent uniform inputs
+on $[-0.1,0.1]$. Each predictor takes the latest $L$
+states from each common history. Trajectory windows
+sample reachable histories, whereas the box may
+include unreachable ones.
+
+A custom primal active-set solver starts from $U=0$ with an empty
+working set and primal and dual tolerances of $10^{-9}$.
+MATLAB R2026a Update~5 runs in double precision with one computational
+thread on an Intel Core i7-8550U under Linux. One warm-up pass precedes
+31 timed passes with randomized configuration and instance order.
+Preparation includes history extraction, evaluation of $w_L$, and
+updates to $f_L$ and $h_L$. It excludes the preceding history-buffer
+update. Solver time includes initialization, optimization, and
+first-input extraction.
+
+\begin{table}[!htbp]
+\centering
+\caption[Computational effects of memory beyond the threshold]{%
+Changes from $L=N-1$ to $L=80$. Times are medians in
+$\mu\mathrm{s}$. The subtotal sums preparation and solution times
+within each execution and excludes the history-buffer update.}
+\label{tab:memory_threshold_times}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rlcccc}
+\hline
+$N$ & Histories & Mean iterations & Preparation & Solution & Subtotal \\\hline
+10 & Trajectories & $1.200\to1.200$ & $7\to9$  & $7\to7$   & $14\to16$ \\
+20 & Trajectories & $1.200\to1.200$ & $8\to10$ & $13\to13$ & $21\to23$ \\
+10 & Box          & $2.778\to2.906$ & $8\to10$ & $53\to55$ & $61\to65$ \\
+20 & Box          & $2.928\to2.928$ & $9\to11$ & $99\to99$ & $107\to110$ \\
+\hline
+\end{tabular}
+\end{table}
+
+For trajectory windows, increasing $L$ from $N-1$ to
+80 raises the median preparation time by
+$2\,\mu\mathrm{s}$ at both horizons, with no change in
+median solve time (Table~\ref{tab:memory_threshold_times}).
+For each tested $L\geq N-1$, the 12 copies of the
+initial history require four iterations each, while
+all 168 later windows require one. The mean
+$(12\times4+168)/180=1.200$ therefore reflects the
+sampling design.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.93\linewidth]{chapters/content/condensed_mpc/fig_memory_scaling_N10.pdf}
+\caption[Memory length and condensed MPC at $N=10$]{%
+Condensed MPC at $N=10$. The horizontal axes show the tested
+lengths at equal spacing. The vertical line marks $L=9$.
+The timing panel uses trajectory windows and shows medians
+with bars extending by half the interquartile range.}
+\label{fig:preliminary_memory_qp}
+\end{figure}
+
+For the box histories, the iteration count changes between
+$L=N-1$ and $L=80$ in 50 of 180 cases for $N=10$ and 20 of 180
+for $N=20$. At $N=20$, increases in ten cases offset decreases
+in ten others. At $N=10$, median preparation and solver times
+both increase by $2\,\mu\mathrm{s}$. The trajectory results support
+the hypothesis in Section~\ref{sec:proposed_research_framework},
+but the relative changes depend on the history population
+(Figures~\ref{fig:preliminary_memory_qp} and~\ref{fig:memory_scaling_n20}).
+
+Reusing the QP vectors computed from $w_{80}$
+isolates solver execution. For each trajectory window,
+all tested $L\geq N-1$ yield identical solver statuses,
+iteration counts, and first inputs. Median solve times
+are $6\,\mu\mathrm{s}$ and $12\,\mu\mathrm{s}$ for
+$N=10$ and $N=20$, respectively. These measurements
+exclude preparation and provide no WCET guarantee.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{chapters/content/condensed_mpc/fig_memory_scaling_N20.pdf}
+\caption[Memory length and condensed MPC at $N=20$]{%
+Condensed MPC at $N=20$. Equally spaced ticks identify tested lengths.
+The vertical line marks $L=19$. Bars extend by half the interquartile
+range about each median for trajectory windows.}
+\label{fig:memory_scaling_n20}
+\end{figure}
+
+\subsection{Closed-Loop Regulation}
+\label{subsec:preliminary_fos_regulation}
+
+The common history at $t=75$ follows from $u_k=0.1$
+for $k=0,\ldots,74$. At each of the next 105 updates,
+each controller solves its QP using the current history
+and applies the first optimal input to the full-history
+plant. With exact state measurements and timely actuation,
+the experiment isolates truncation mismatch.
+For this scenario,
+\eqref{eq:methodology_closed_loop_cost} becomes
+\begin{equation}
+\label{eq:preliminary_closed_loop_cost}
+ J_{\mathrm{cl}}(L;N)=
+ \sum_{t=75}^{179}\bigl(\|x_t\|_2^2+0.1u_t^2\bigr)+\|x_{180}\|_2^2,
+\end{equation}
+where $x_t\in\mathbb{R}^3$ and $u_t\in\mathbb{R}$
+denote the plant state and applied input.
+
+At $L=1$, both horizons yield $J_{\mathrm{cl}}\approx0.005128$.
+Increasing $L$ from $N-1$ to 80 reduces the cost from
+$0.004476$ to $0.004305$ at $N=10$ ($3.81\%$) and from
+$0.004387$ to $0.004303$ at $N=20$ ($1.90\%$).
+These percentages use unrounded costs. All $1\,890$
+feedback QPs require one iteration each. The largest
+observed values of $\|x_t\|_\infty$ and $|u_t|$ during
+feedback are $0.042868$ and $0.045368$, respectively,
+giving $V_{\mathrm{cl}}=0$ in this scenario.
+The free response can therefore affect closed-loop
+cost even when the condensed matrices and iteration
+count remain fixed
+(Figure~\ref{fig:closed_loop_regulation_extra}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{chapters/content/condensed_mpc/fig_closed_loop_regulation.pdf}
+\caption[Regulation after switching to feedback]{%
+Closed-loop cost for both horizons and selected responses at $N=10$.
+The dotted state trajectory continues the constant input $u_t=0.1$
+without feedback. All applied inputs satisfy the prescribed
+bounds $|u_t|\leq0.1$.}
+\label{fig:closed_loop_regulation_extra}
+\end{figure}
+
+All $8\,370$ nominal validation cases, including the
+feedback runs, satisfy the KKT tests with a maximum
+residual of $1.11\times10^{-16}$. Across 144 comparisons
+with \texttt{quadprog}, including repeated initial
+conditions, the maximum infinity-norm difference between
+input sequences is $5.14\times10^{-6}$.
+Appendix~\ref{app:mpc_measurements} details the validation
+sample, timing distributions, and a sensitivity test
+with tighter state bounds.
+Robustness to omitted history requires further analysis, as in
+constrained fractional-order MPC~\cite{sopasakis_stabilising_2017}
+and offset-free tracking~\cite{ntouskas_model_2018}.
+
+\section{Expected Results and Contributions}
+\label{sec:expected_results_contributions}
+
+The next step is to test whether a common free-response domain permits
+tractable certification across memory lengths. Building on the
+structural and parametric examples in Chapter~2, the comparison will
+track domain geometry, conditioning, working-set sequences, arithmetic
+work, and certification effort. Refitting the model at each $L$ can
+change the forced response and requires a separate comparison.
+
+The fractional-order benchmark currently lacks an
+execution-time certificate. Consequently,
+\eqref{eq:methodology_restricted_model_selection}
+cannot yet select a certified predictor for this
+benchmark. The simulations provide no general guarantee
+of stability, recursive feasibility, or deadline
+compliance.
+
+Future simulations of nonlinear seizure dynamics
+(Section~\ref{sec:reference_systems_predictive_proxy_design})
+will assess whether identified fractional-order
+predictors capture the dynamics relevant to predictive
+neurostimulation for epileptic seizure
+mitigation~\cite{chatterjee_fractional-order_2020}.
+Alternative predictive representations must preserve
+the convex mpQP structure. Independent scenarios will
+assess predictive fidelity, closed-loop cost, and
+constraint violations under both truncation and
+identification errors. This computational study makes
+no claims about clinical efficacy or safety.

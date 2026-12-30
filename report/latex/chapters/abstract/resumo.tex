@@ -1,0 +1,39 @@
+% #############################################################################
+% RESUMO em Português
+% !TEX root = ../main.tex
+% #############################################################################
+% use \noindent in firts paragraph
+% reset acronyms
+\acresetall
+\noindent O Controlo Preditivo baseado em Modelos (MPC) lida com restrições
+resolvendo um problema de otimização em cada instante de amostragem,
+pelo que o modelo preditivo influencia tanto o desempenho do controlo
+como os requisitos computacionais em tempo real. Este compromisso é
+particularmente relevante em sistemas com dinâmicas dependentes do
+historial na neurociência computacional, onde os modelos de ordem
+fracionária podem representar dependências de longo prazo, mas podem
+exigir aproximações de memória finita para a implementação de MPC em
+tempo real. Este trabalho investiga a seleção de preditores tendo em
+conta a complexidade computacional, procurando determinar a estrutura,
+os parâmetros e o comprimento de memória do modelo que minimizam o
+custo em malha fechada, sujeito a limites no erro de predição, na
+violação de restrições e no tempo de execução certificado.
+A neuroestimulação preditiva para a mitigação de crises epilépticas
+constitui a aplicação que motiva este trabalho. Para a truncatura
+simples, com coeficientes do modelo, horizonte de predição $N$ e
+pesos da função de custo fixos, e uma representação comum das
+restrições físicas, a Hessiana e a matriz de restrições da formulação
+totalmente condensada permanecem invariantes para comprimentos de
+memória $L\geq N-1$, embora a resposta livre possa ainda variar.
+Experiências preliminares num sistema sintético de ordem fracionária
+com três estados mostram que aumentar $L$ de 2 para 40 reduz a raiz
+do erro quadrático médio em simulação livre em 91,9\%.
+Aumentar $L$ de $N-1$ para 80 reduz o custo em malha fechada em
+3,81\% e 1,90\% para $N=10$ e $N=20$, respetivamente, e, para
+historiais obtidos a partir de trajetórias, aumenta a mediana do
+tempo de preparação em $2\,\mu\mathrm{s}$ sem alterar a mediana
+do tempo de resolução. Estas medições não fornecem garantias de
+pior caso. O trabalho futuro avaliará a certificação para diferentes
+comprimentos de memória e o desempenho dos preditores identificados
+em modelos de neurociência computacional que descrevem a dinâmica
+de crises epilépticas, como o modelo não linear Epileptor.

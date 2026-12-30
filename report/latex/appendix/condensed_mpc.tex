@@ -1,0 +1,56 @@
+\chapter{Supplementary Condensed MPC Experiments}
+\label{app:mpc_measurements}
+
+\section{Sampling and validation}
+The trajectory experiment samples the nearest integers to 15
+equally spaced instants from 0 to 179, including both endpoints.
+The 180 windows contain 169 distinct histories of length 80 because
+all 12 trajectories share the initial condition. Each history lists
+the newest state first and uses zeros for negative indices.
+Independent MATLAB \texttt{mt19937ar} streams use seeds 2028 for
+trajectory inputs, 2026 for box histories, and 2027 for timing order.
+The benchmark constructs the constant matrices offline.
+Each configuration contributes $180\times31=5{,}580$ timed executions.
+
+The solver allows 500 iterations and counts the final optimality check.
+The lowest row index breaks blocking ties. The solver removes the
+first working-set member attaining the most negative multiplier.
+The 8,370 validation cases comprise $18\times 360$ sampled QPs
+and $18\times105$ feedback QPs. This count excludes repeated timings
+and fixed-response tests. The KKT residual is the maximum of the
+stationarity and complementarity infinity norms and the largest
+positive primal and dual violations. The validation procedure requires a KKT residual
+below $10^{-8}$. An inequality counts as active
+if its slack is at most $10^{-6}$. The solver reports an active input
+bound in 2,524 nominal cases and no active state bounds.
+
+For each horizon and length, the \texttt{quadprog} interior-point
+algorithm checks indices 1, 76 and 121 in both populations and
+$t=75,88$ in feedback. All three trajectory indices sample $t=0$.
+These checks therefore repeat the same initial QP within each
+configuration and do not assess later trajectory windows.
+
+\section{Distribution of measured times}
+At $L=80$, the 95th percentiles of the measured preparation and
+solution times combined are 88 and $153\,\mu\mathrm{s}$ for the
+trajectory windows at $N=10$ and 20. Excluding $t=0$ reduces these
+values to 20 and $27\,\mu\mathrm{s}$, respectively. The corresponding
+box percentiles are 144 and $253\,\mu\mathrm{s}$. The largest
+observed combined time is $3.315\,\mathrm{ms}$ at $N=20$, $L=80$
+for a box history. That execution takes four iterations. The
+largest observed iteration count over box histories is eight for
+each horizon. Neither maximum establishes a worst-case bound.
+
+\section{Sensitivity to tighter state constraints}
+For $N=10$, a separate experiment reduces the bound on future
+state components from 1 to 0.35 and retains $|u_k|\leq0.1$.
+If the zero input sequence violates a constraint, a Phase~I linear
+program minimizes a common nonnegative slack. When its optimal
+slack exceeds $10^{-8}$, the solver reports infeasibility and
+\texttt{quadprog} checks the classification.
+For every tested $L\geq9$, 11 of the 180 box histories yield
+infeasible QPs and four yield solutions with an active state bound.
+All trajectory windows remain feasible with inactive state bounds.
+The tighter bound leaves the feedback costs unchanged at the reported
+precision. These observations concern future predictions. Some
+sampled histories already lie outside the tighter state limits.

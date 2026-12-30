@@ -1,0 +1,363 @@
+\chapter{Introduction and Problem Definition}
+\label{chap:introduction}
+\vspace{-0.4 cm}
+\section{Motivation}
+Many dynamical systems require control strategies that
+anticipate changes in the system state and update control
+actions as new information becomes available. These strategies must account for control objectives and operational constraints while meeting prescribed computational deadlines, since delays between measurement and actuation may compromise closed-loop performance.
+
+In bioelectronic medicine, closed-loop interventions adjust electrical stimulation in response to physiological measurements. Chatterjee \textit{et al.}~\cite{chatterjee_fractional-order_2020} use computational models to investigate predictive neurostimulation for epileptic seizure mitigation. Yao and Kothare~\cite{yao_multiple_2025} address
+cardiovascular regulation by adapting vagal nerve stimulation to influence heart rate and mean arterial pressure. These applications motivate the development of control strategies that accommodate changing physiological dynamics and stimulation constraints within available computational resources.
+
+Similar challenges arise in quadruped
+control~\cite{neunert_whole-body_2018}, agile
+flight~\cite{salzmann_real-time_2023}, portfolio
+optimization~\cite{boyd_multi-period_2017}, and latency-sensitive
+trading~\cite{stoikov_reducing_2015}. These applications illustrate
+the importance of prediction and timely decision-making across
+different operational settings.
+
+Model Predictive Control (MPC) provides a systematic framework for constrained control by repeatedly solving a finite-horizon optimization problem using a predictive model and updated state information~\cite{mayne_constrained_2000}. More expressive predictive models may improve prediction accuracy while increasing the computational effort required to determine control actions~\cite{salzmann_real-time_2023,lorenzetti_linear_2022}. Consequently, predictive-model selection must account for both closed-loop performance and online computational
+requirements. 
+
+This trade-off is particularly relevant to history-dependent dynamics in
+computational neuroscience, where fractional-order models can represent long-term
+temporal dependencies in neuronal systems~\cite{chatterjee_fractional-order_2020}. Finite-memory approximations
+make these models compatible with finite-dimensional MPC, but truncation
+errors may affect predictive fidelity and closed-loop
+performance~\cite{sopasakis_stabilising_2017}. The computational cost of
+retaining more memory depends on the MPC formulation, problem structure, and
+solver~\cite{axehill_controlling_2015,arnstrom_unifying_2022}.
+
+For a fixed prediction horizon and input dimension,
+retaining additional memory does not increase the number
+of decision variables in fully condensed MPC formulations
+that optimize only the control input sequence~\cite{axehill_controlling_2015}.
+Under appropriate structural conditions, the condensed
+Hessian and constraint matrix also remain invariant
+beyond a finite memory length. Additional memory may
+nevertheless alter the predictor's free response,
+the computational effort required to prepare the
+optimization problem, and the parameter domain relevant
+to complexity certification.
+
+These observations motivate the study of how retained
+memory affects predictive fidelity, closed-loop
+performance, and certifiable computational complexity.
+The resulting analysis can inform predictive-model
+selection under prescribed real-time requirements.
+\vspace{-0.4cm}
+\section{Problem Definition}
+\label{sec:problem-statement}
+
+The research problem addressed in this work concerns the
+selection of predictive models for MPC under real-time
+computational constraints. Although approximate models can
+reduce computational requirements, their approximation errors may affect
+closed-loop performance~\cite{lorenzetti_linear_2022}. Given a reference
+dynamical system, control objectives, and state and input constraints,
+the objective is to characterize how model structure, dimension,
+sparsity, and retained memory influence the resulting optimization
+problems. Their computational requirements also depend on the numerical
+formulation, solver implementation, and target computing
+platform~\cite{axehill_controlling_2015,jerez_embedded_2014}, while strict
+online deadlines require computational guarantees over all admissible
+problem instances and execution conditions~\cite{arnstrom_exact_2023}.
+
+The problem comprises two complementary levels. Online, the controller
+computes constrained control actions for a fixed predictive model
+following the receding-horizon principle of
+MPC~\cite{mayne_constrained_2000}. Offline, the goal is to select the model
+that minimizes mean closed-loop cost subject to predictive fidelity,
+constraint-violation, and computational requirements, drawing on
+reduced-order MPC and complexity-certification
+methods~\cite{lorenzetti_linear_2022,arnstrom_unifying_2022}.
+\vspace{-0.35cm}
+\subsection{Online Predictive Control}
+\label{subsec:online-predictive-control}
+
+For a prescribed candidate model $\hat f_{\phi,L}$, the online problem
+determines a finite input sequence that minimizes a performance criterion
+subject to the predictive dynamics and constraints. The model order or retained memory length
+$L\in\mathbb N_{>0}$ and the parameters
+$\phi\in\mathcal P_L\subseteq\mathbb R^{n_\phi}$ remain fixed, where
+$\mathcal P_L$ is the admissible parameter set and $n_\phi\in\mathbb N_{>0}$
+may depend on $L$.
+
+Let $t,k\in\mathbb Z_{\geq0}$ denote the sampling instant and
+relative prediction step, respectively, and let
+$N,n_x,n_u\in\mathbb N_{>0}$ denote the prediction horizon,
+state dimension, and input dimension. For brevity, write
+$\hat x_k=\hat x_{k\mid t}\in\mathbb R^{n_x}$ for the prediction
+of $x(t+k)$ and $u_k=u_{k\mid t}\in\mathbb R^{n_u}$ for the
+planned input. The sets $\mathcal X\subseteq\mathbb R^{n_x}$
+and $\mathcal U\subseteq\mathbb R^{n_u}$ specify admissible
+states and inputs. A history $\hat\xi_k\in\Xi$ contains the
+current state at step $k$ and the past states and inputs
+required for prediction. The maps
+$\hat f_{\phi,L}\colon\Xi\times\mathcal U\to\mathbb R^{n_x}$ and
+$\mathcal H\colon\Xi\times\mathcal U\times\mathbb R^{n_x}\to\Xi$
+predict the next physical state and update the history,
+respectively.
+
+The decision vector is
+$U\triangleq[u_0^\top,\ldots,u_{N-1}^\top]^\top\in\mathbb R^{Nn_u}$, although
+sparse formulations may also retain the predicted states as
+variables~\cite{axehill_controlling_2015}. For zero-reference regulation, the
+nominal problem is
+\vspace{-0.2 cm}
+\begin{equation}
+\label{eq:online-mpc}
+\begin{aligned}
+    \min_U\quad &
+    \sum_{k=0}^{N-1}
+    \left(\hat{x}_k^\top Q\hat{x}_k+u_k^\top Ru_k\right)
+    +\hat{x}_N^\top P\hat{x}_N
+    \\
+    \text{subject to}\quad &
+        \hat{x}_0=x(t),\quad \hat{\xi}_0=\xi(t),
+    \\
+    &
+        \hat{x}_{k+1}=\hat{f}_{\phi,L}(\hat{\xi}_k,u_k), \quad \hat{\xi}_{k+1}=\mathcal{H}(\hat{\xi}_k,u_k,\hat{x}_{k+1}),
+        \quad k=0,\ldots,N-1,
+    \\
+    &
+        \hat{x}_k\in\mathcal{X},
+        \quad k=1,\ldots,N, \quad
+        u_k\in\mathcal{U},
+        \quad k=0,\ldots,N-1,
+\end{aligned}
+\end{equation}
+where $x(t)\in\mathbb R^{n_x}$ is the measured or estimated
+state, $\xi(t)\in\Xi$ is the available history containing $x(t)$, and the
+symmetric matrices $Q,P\in\mathbb R^{n_x\times n_x}$ and
+$R\in\mathbb R^{n_u\times n_u}$ satisfy
+$Q,P\succeq0$ and $R\succ0$.
+The stage cost penalizes state deviations and control effort,
+while the terminal cost penalizes the final predicted state.
+The terminal state must satisfy $\hat{x}_N\in\mathcal X$,
+with no additional terminal set.
+Tracking formulations accommodate nonzero references,
+and augmented predictors retain costs and constraints
+in physical coordinates. Since $R\succ0$, predictions affine in $U$ and polyhedral
+constraints yield a strictly convex quadratic program (QP)
+in $U$, whereas nonlinear predictors may change the problem
+class.
+
+The controller applies $u(t)=u_0^\star$ from an optimal
+sequence $U^\star\in\mathbb R^{Nn_u}$ and repeats the
+optimization at the next sampling
+instant~\cite{mayne_constrained_2000}. Since state constraints start at step
+one, $x(t)\notin\mathcal X$ alone does not imply infeasibility, although model
+mismatch or disturbances may render the problem infeasible. If the solver
+establishes infeasibility, the controller applies a prescribed
+$u_{\mathrm{fb}}\in\mathcal U$. Numerical failure requires a separate policy.
+Neither nominal feasibility nor an admissible fallback guarantees state
+constraint satisfaction on the reference system under model mismatch. Sequential execution must satisfy
+\vspace{-0.25cm}
+\begin{equation}
+\label{eq:online-computation-budget}
+    T_{\mathrm{prep}}(t;\phi,L)+T_{\mathrm{solve}}(t;\phi,L)
+    \leq\mathcal{B}(t),
+\end{equation}
+where $T_{\mathrm{prep}}(t;\phi,L)\in\mathbb R_{\geq0}$
+covers history updates, predictor initialization, and
+problem assembly. The time
+$T_{\mathrm{solve}}(t;\phi,L)\in\mathbb R_{\geq0}$
+covers solver initialization and execution through input
+extraction or, where applicable, infeasibility detection,
+fallback selection, and numerical failure handling.
+For a sampling period $T_s(t)\in\mathbb R_{>0}$,
+$T_{\mathrm{other}}(t)\in\mathbb R_{\geq0}$ accounts for
+sensing, estimation, communication, actuation, and timing
+variations. The available computation budget is
+$\mathcal B(t)=T_s(t)-T_{\mathrm{other}}(t)>0$.
+All times are in seconds. This implementation requirement
+is distinct from the constraints in~\eqref{eq:online-mpc}.
+\vspace{-0.3 cm}
+\subsection{Offline Model Selection and Real-Time Feasibility}
+\label{subsec:expected-fidelity-real-time-feasibility}
+
+Offline selection chooses $(\phi,L)$, with $\phi\in\mathcal P_L$, among
+candidate models, or predictive proxies, of a reference system. The maps
+$f_{\mathrm{ref}},\hat f_{\phi,L}\colon\Xi\times\mathcal U\to\mathbb R^{n_x}$
+receive a common history and input and return the next state in common
+physical coordinates, after any required initialization and state
+reconstruction. For a probability distribution $\mathcal D$ on $\Xi\times\mathcal U$, let
+$E_{\mathrm{pred}}(\phi,L)$ denote the expected one-step prediction error, $ E_{\mathrm{pred}}(\phi,L)
+    \triangleq
+    \mathbb{E}_{(\xi,u)\sim\mathcal{D}}
+    \left[
+        \left\|
+            e
+        \right\|_{W}^{2}
+    \right],  $
+with $e\triangleq f_{\mathrm{ref}}(\xi,u)
+-\hat f_{\phi,L}(\xi,u)\in\mathbb R^{n_x}$
+and $\|e\|_W^2\triangleq e^\top We$.
+The common symmetric matrix
+$W\in\mathbb R^{n_x\times n_x}$, $W\succeq0$, weights the state errors.
+Finite second moments of the reference and predicted states are assumed.
+
+Over the horizon, $(\xi,\mathbf v)\sim\mathcal D_N$ on
+$\Xi\times\mathcal U^N$, where $\mathbf v=(v_0,\ldots,v_{N-1})$ and
+$(\xi,v_0)\sim\mathcal D$. Starting from $\xi$, all systems apply the same
+inputs, and each predictor propagates its own predictions without new
+measurements. With $x_j^{\mathrm{ref}},\hat x_j(\phi,L)\in\mathbb R^{n_x}$
+denoting the states at step $j$, the step and aggregate errors are
+\vspace{-0.2cm}
+\begin{equation}
+\label{eq:expected-horizon-prediction-error}
+\begin{aligned}
+    E_{\mathrm{pred}}^{(j)}(\phi,L)
+    &\triangleq
+    \mathbb{E}_{(\xi,\mathbf{v})\sim\mathcal{D}_N}
+    \left[\left\|x_j^{\mathrm{ref}}-\hat{x}_j(\phi,L)\right\|_W^2\right],
+    \quad j=1,\ldots,N,\\
+    E_{\mathrm{pred},N}(\phi,L)
+    &\triangleq \rho_N\!\left(
+        E_{\mathrm{pred}}^{(1)}(\phi,L),\ldots,
+        E_{\mathrm{pred}}^{(N)}(\phi,L)
+    \right),
+\end{aligned}
+\end{equation}
+where $\rho_N\colon\mathbb R_{\geq0}^{N}
+\to\mathbb R_{\geq0}$ is a common aggregation
+function, nondecreasing in each argument, with
+$\rho_N(\mathbf 0)=0$ and $\rho_1(a)=a$ for
+$a\in\mathbb R_{\geq0}$. Possible choices include
+the terminal error, a weighted mean, and the maximum
+expected error over the horizon.
+Since $(\xi,v_0)\sim\mathcal D$,
+$E_{\mathrm{pred}}^{(1)}=E_{\mathrm{pred}}$.
+
+Since each controller influences its own closed-loop trajectory and higher
+prediction accuracy need not reduce control cost, fidelity acts as a
+constraint and closed-loop cost as the objective. Let
+$\mathcal M_{\mathrm{mpQP}}$ be the finite set of constructed or identified
+pairs $(\phi,L)$ yielding convex multiparametric quadratic programs
+(mpQPs). For each pair, the Hessian and constraint matrix are fixed, while
+the linear cost term and bounds depend affinely on
+$\theta\in\Theta_{\phi,L}\subseteq\mathbb R^{n_\theta}$,
+$n_\theta\in\mathbb N_{>0}$. This parameter may encode states, history, or
+references and is fixed during each solve. All domains cover the same
+physical conditions, including infeasible instances. Let $\mathcal M_{\mathrm{eval}}\subseteq
+\mathcal M_{\mathrm{mpQP}}$ denote the subset of candidates
+with complete evaluation trajectories and well-defined
+performance metrics. For solver $\mathcal S$ and platform $\mathrm{HW}$, the selection problem is
+\vspace{-0.2 cm}
+\begin{equation}
+\label{eq:complexity-aware-model-selection}
+\begin{aligned}
+    \min_{(\phi,L)\in\mathcal M_{\mathrm{eval}}}\quad
+    & J_{\mathrm{cl}}(\phi,L)\\
+    \text{subject to}\quad &
+        \overline T_{\mathrm{online}}
+        (\phi,L;\Theta_{\phi,L},\mathcal S,\mathrm{HW})
+        \leq\mathcal B,\quad E_{\mathrm{pred},N}(\phi,L)\leq\delta,\quad
+      V_{\mathrm{cl}}(\phi,L)\leq\varepsilon,
+\end{aligned}
+\end{equation}
+where $J_{\mathrm{cl}}(\phi,L),V_{\mathrm{cl}}(\phi,L)
+\in\mathbb R_{\geq0}$ denote the mean closed-loop cost
+and maximum observed state or input constraint violation
+on the reference system, respectively. The prescribed
+tolerances $\delta,\varepsilon\in\mathbb R_{\geq0}$
+apply to the aggregate prediction error and constraint
+violation, respectively.
+Section~\ref{sec:predictive_fidelity_closed_loop_evaluation}
+evaluates each controller, including its fallback actions,
+under common initial conditions, references, and disturbances.
+These evaluations provide empirical evidence, whereas the
+timing certificate must cover all admissible problem instances
+and execution conditions.
+
+The uniform computation budget is $ \mathcal{B}\triangleq\inf_t\mathcal{B}(t)
+    =\inf_t\left\{T_s(t)-T_{\mathrm{other}}(t)\right\}>0,$ where $T_s(t)\in\mathbb R_{>0}$ is the sampling period
+and $T_{\mathrm{other}}(t)\in\mathbb R_{\geq0}$ is reserved for sensing,
+estimation, communication, actuation, and timing variations. With
+$T_{\mathrm{online}}\triangleq T_{\mathrm{prep}}+T_{\mathrm{solve}}$ and
+$\omega\in\Omega(\theta)$ collecting the admissible solver initialization,
+hardware state, and preparation history, the worst-case execution time
+(WCET) is
+$T_{\mathrm{WCET}}(\phi,L)\triangleq
+\sup_{\theta\in\Theta_{\phi,L},\,\omega\in\Omega(\theta)}
+T_{\mathrm{online}}(\theta,\omega;\phi,L,\mathcal{S},\mathrm{HW})
+\in[0,+\infty]$.
+The WCET depends on the algorithm, precision, stopping criteria, software,
+processor architecture and clock frequency, and memory
+organization~\cite{jerez_embedded_2014,arnstrom_exact_2023}; power and
+energy limits also guide platform selection. Let $\overline T_{\mathrm{online}}\in[0,+\infty]$
+denote the timing bound used for model selection.
+A finite certificate establishes real-time feasibility if
+\vspace{-0.2cm}
+\begin{equation}
+\label{eq:problem-certified-bound}
+    T_{\mathrm{WCET}}(\phi,L)
+    \leq\overline{T}_{\mathrm{online}}
+    \leq\mathcal{B},
+\end{equation}
+which implies~\eqref{eq:online-computation-budget}
+throughout the specified domain. Benchmark averages and maxima cannot alone
+certify this bound~\cite{arnstrom_exact_2023}. If no finite certificate is available, the selection
+procedure assigns $\overline T_{\mathrm{online}}=+\infty$.
+This convention does not imply an actual deadline violation. If no candidate satisfies all requirements, there is no
+certified solution; empirical comparisons remain possible but cannot
+establish real-time feasibility.
+\vspace{-0.4 cm}
+\section{Research Objectives and Scope}
+\label{sec:research-objectives-scope}
+
+This research aims to establish criteria for predictive-model
+selection in MPC under real-time computational constraints.
+Four complementary objectives guide the investigation.
+\begin{enumerate}
+    \item \textbf{Characterize the induced optimization problems.}
+    Determine how model order, dynamical coupling, sparsity,
+    and retained memory affect QP dimensions, matrix structure,
+    and numerical conditioning across MPC formulations.
+    For linear finite-memory predictors obtained through
+    simple truncation, establish the conditions under
+    which the condensed Hessian and constraint matrix
+    remain invariant for $L\geq N-1$, and characterize
+    the dependence of the free response on the retained
+    memory length.
+
+    \item \textbf{Assess predictive fidelity and closed-loop
+    performance.}
+    Evaluate one-step and multi-step prediction errors relative
+    to the reference dynamics and assess identification quality
+    for models estimated from data. Examine closed-loop cost,
+    constraint satisfaction, and sensitivity to model mismatch
+    under common operating conditions.
+
+    \item \textbf{Assess computational requirements and
+    worst-case complexity bounds.}
+    Quantify solver iteration counts and arithmetic workload,
+    and measure problem preparation and solution times separately
+    under controlled conditions. Investigate how QP structure, parameterization, and
+    admissible parameter domains influence the applicability of established complexity-certification methods and the resulting worst-case bounds. In particular, assess how parameterization through the free response affects the scalability of complexity certification as the retained memory length increases.
+
+    \item \textbf{Investigate complexity-aware model selection.}
+    Determine how predictive fidelity requirements,
+    constraint-violation tolerances, prescribed computation budgets, and certified execution-time bounds influence the selection of model structure, order, and retained memory. Assess the achievable closed-loop performance through the selection problem formulated in~\eqref{eq:complexity-aware-model-selection}.
+\end{enumerate}
+
+The application domain is computational neuroscience,
+with predictive neurostimulation for epileptic seizure
+mitigation providing the motivating application.
+Fractional-order predictors and their finite-memory
+approximations constitute the primary modeling focus.
+Chapter~\ref{chap:methodology} specifies the reference
+dynamics, control objectives, and operating conditions. Structured QP benchmarks and linear
+time-invariant (LTI) MPC problems provide controlled settings
+for investigating the relationship between predictive-model
+structure and computational requirements.
+
+The scope also accommodates alternative predictive
+representations whose dynamics, together with the prescribed
+cost functions and constraints, preserve the convex
+multiparametric QP structure. The investigation combines
+theoretical analysis, reproducible numerical experiments,
+and closed-loop simulations with a critical review of the
+relevant literature.

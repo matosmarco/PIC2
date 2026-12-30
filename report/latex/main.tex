@@ -1,0 +1,167 @@
+% This is the MAIN DEFAULT DOCUMENT of the IST-PIC2 MSc TEMPLATE.
+% Please DO NOT Change:
+%
+% PIC-Template
+% BY: Marco Matos, marco.matos@tecnico.ulisboa.pt
+
+
+% The content for the Thesis MSc is to be written in separate documents
+% located in the folder ./chapters
+
+% The class "istulthesis" is based on the standard LaTeX 'report' class.
+% It can be used for Instituto Superior Tecnico thesis, as it follows the 
+% regulations published by the Scientific Council of IST.
+% The class defines the document style. 
+% IST requires the thesis to be written in non-serif font, Arial or similar. 
+
+% The document is automatically set for english or portuguese by just selecting
+% the MAIN LANGUAGE in file 'Preamble_commands.tex' 
+
+% The Preamble document contains all the necessary Packages for typesetting
+% Modify it to suit your needs
+% -----------------------------------------------------------------------------
+\documentclass[defaultstyle,10pt,oneside]{istulthesis}
+
+\input{preamble_commands}
+
+\begin{document}
+\raggedbottom
+\input{./chapters/cover}
+\maketitle
+% THE IST COPYRIGHT DECLARATION
+\begin{declcopyright}
+	\input{./chapters/copyright.tex}
+\end{declcopyright}
+
+\pagenumbering{roman}
+
+
+% Abstract (English)
+
+\begin{abstract}
+	\input{./chapters/abstract/abstract.tex}
+\end{abstract}
+\begin{keywords}
+	\input{./chapters/abstract/key_words.tex}
+\end{keywords}
+\clearpage
+\thispagestyle{empty}
+
+% O RESUMO
+\begin{resumo}
+	\input{./chapters/abstract/resumo.tex}
+\end{resumo}
+\begin{palavraschave}
+	\input{./chapters/abstract/palavras_chave}
+\end{palavraschave}
+\clearpage
+\thispagestyle{empty}
+%% If Printing on DOUBLE SIDED pages, the second page should be white.
+%% Otherwise, comment the following command:
+%\cleardoublepage
+% -----------------------------------------------------------------------------
+% This is required for the Fancy Chapters with minitoc
+\dominitoc
+\dominilof
+\dominilot
+% -----------------------------------------------------------------------------
+% Lists of Contents
+\renewcommand{\baselinestretch}{1}
+\tableofcontents
+% If Printing on DOUBLE SIDED pages, the second page should be white.
+% Otherwise, comment the following command:
+%\cleardoublepage
+% reposition baseline
+\renewcommand{\baselinestretch}{1.15}
+% -----------------------------------------------------------------------------
+\begingroup 
+% List of Figures
+\listoffigures
+%\cleardoublepage
+% -----------------------------------------------------------------------------
+% List of Tables
+\listoftables
+% If Printing on DOUBLE SIDED pages, the second page should be white.
+% Otherwise, comment the following command:
+%\let\cleardoublepage\relax
+%\cleardoublepage
+% -----------------------------------------------------------------------------
+% -----------------------------------------------------------------------------
+% List of Algorithms
+% If not used, comments the lines!
+% Requires packages algorithmic, algorithm
+%\listofalgorithms
+% If Printing on DOUBLE SIDED pages, the second page should be white.
+
+% Otherwise, comment the following command:
+%\cleardoublepage
+%
+% -----------------------------------------------------------------------------
+% Listings
+% If not used, comments the lines!
+% Requires packages listings
+%\lstlistoflistings
+
+\endgroup
+% -----------------------------------------------------------------------------
+% % List of acronyms
+\chapter*{\tlangAcronyms}
+\input{./chapters/acronyms.tex}
+% If Printing on DOUBLE SIDED pages, the second page should be white.
+%\clearpage
+% Otherwise, comment the following command:
+%\cleardoublepage
+
+\input{./chapters/symbols.tex}
+\cleardoublepage
+
+% -----------------------------------------------------------------------------
+% PAGE NUMBERING FOR DOCUMENT MATTER in ARABIC
+% Pages number is starting with arabic style. Until here were on roman mode
+\setcounter{page}{1} \pagenumbering{arabic}
+%\baselineskip 18pt
+\input{formatbody}
+
+% -----------------------------------------------------------------------------
+% This a suggestion for the Content of the Document
+% Add more Chapters by duplicating a Chapter Block, pointing to the file
+%Chapter 1
+\acresetall
+
+% Introduction and Problem Definition
+\input{./chapters/content/introduction}
+
+% Background and Related Work
+\input{./chapters/content/background}
+
+% Proposed Methodology
+\input{./chapters/content/methodology}
+
+% Expected results and Preliminary Experiments
+\input{./chapters/content/results}
+
+% Dissertation Work Plan
+\input{./chapters/content/plan}
+% Conclusions
+
+% Technical appendices
+\clearpage
+\appendix
+\begingroup
+\setstretch{1}
+\small
+
+\input{appendix/mpc_sparse}
+\input{appendix/certification}
+\input{appendix/condensed_mpc}
+
+\clearpage
+\endgroup
+
+
+% Bibliography (References)
+% BIBLIOGRAPHY
+\input{./bibliography/bibliography.tex}
+
+\end{document}
+

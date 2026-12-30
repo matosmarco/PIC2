@@ -1,0 +1,145 @@
+\chapter{Double-Integrator Iteration Certificate}
+\label{app:integrator_certificate}
+
+\section{Double integrator and MPC formulation}
+\label{subsubsec:complexity_benchmark}
+
+For $k\in\mathbb{Z}_{\geq0}$, the state
+$x_k=[p_k,v_k]^\top\in\mathbb{R}^2$ comprises position and
+velocity, and $u_k\in\mathbb{R}$ denotes acceleration.
+Zero-order hold discretization with $T_s=0.2$~s gives
+\begin{equation}
+    x_{k+1}=A_dx_k+B_du_k,\qquad
+    A_d=\begin{bmatrix}1&T_s\\0&1\end{bmatrix}
+        =\begin{bmatrix}1&0.2\\0&1\end{bmatrix},\qquad
+    B_d=\begin{bmatrix}T_s^2/2\\T_s\end{bmatrix}
+        =\begin{bmatrix}0.02\\0.2\end{bmatrix}.
+\end{equation}
+The controller regulates the state to the origin with horizon
+$N=5$, weights $Q=P=\operatorname{diag}(10,1)$ and $R=0.1$,
+input bounds $|u_k|\leq1$ for $k=0,\ldots,N-1$, and no state
+constraints. The initial state $\theta=x_0$ ranges over
+$\Theta_0=[-2,2]\times[-1.5,1.5]$.
+
+Substituting $X=\Phi\theta+\Gamma U$ from
+Section~\ref{subsec:sparse_condensed_mpc} gives
+\begin{equation}
+\label{eq:complexity_benchmark_mpqp}
+    \min_{U\in\mathbb{R}^{5}}\quad
+    \tfrac12 U^\top H U+(M_f\theta)^\top U
+    \qquad\text{subject to}\quad GU\leq b_0,
+\end{equation}
+with
+\begin{equation}
+\begin{aligned}
+    H&=2(\Gamma^\top\bar Q \Gamma+\bar R)\in\mathbb{R}^{N\times N},
+    & M_f&=2\Gamma^\top\bar Q \Phi\in\mathbb{R}^{N\times2},\\
+    G&=[I_N,\,-I_N]^\top\in\mathbb{R}^{2N\times N},
+    & b_0&=\mathbf{1}_{2N}\in\mathbb{R}^{2N}.
+\end{aligned}
+\end{equation}
+Here $\mathbf{1}_{2N}$ denotes the vector of ones.
+Since $\bar Q\succeq0$ and $\bar R\succ0$, $H\succ0$.
+The strictly convex cost has a unique minimizer on the
+compact box $[-1,1]^5$ for every $\theta\in\Theta_0$.
+
+\section{Parametric analysis of solver complexity}
+\label{subsubsec:parametric_solver_complexity}
+
+From the common feasible start $U^{(0)}=0$, $\mathcal W_0=\varnothing$,
+the primal active-set solver computes an equality-constrained
+minimizer at each iteration~\cite{arnstrom_unifying_2022}.
+If the candidate violates a bound, the solver steps to the first blocking
+constraint and adds it. Otherwise, the solver accepts the
+candidate and either removes the constraint with the most
+negative multiplier or terminates under dual feasibility.
+Since $H\succ0$, every reduced Hessian is nonsingular.
+
+With a fixed cold start, let $N_{\mathrm{iter}}(\theta)\in\mathbb N_{>0}$ include
+the final optimality check. The working-set sequence is
+\begin{equation}
+    \mathcal P_{\mathrm{ws}}(\theta)\coloneqq
+    \bigl(\mathcal W_0(\theta),\ldots,
+    \mathcal W_{N_{\mathrm{iter}}(\theta)-1}(\theta)\bigr),
+    \qquad \mathcal W_\ell(\theta)\subseteq\{1,\ldots,2N\}.
+\end{equation}
+The numerical solver uses primal and dual feasibility tolerances
+of $10^{-9}$. The $6\,561$ independent solves on a uniform
+$81\times81$ grid $\Theta_{\mathrm{grid}}\subset\Theta_0$ yield
+125 distinct sequences and one to eight iterations
+(Figure~\ref{fig:parametric_complexity_maps}). For the numerical
+iteration count $N_{\mathrm{iter}}^{\mathrm{num}}(\theta)\in\mathbb N_{>0}$, sampling gives
+\begin{equation}
+\label{eq:empirical_max_iterations}
+    N_{\max}^{\mathrm{grid}}
+    \coloneqq\max_{\theta\in\Theta_{\mathrm{grid}}}
+    N_{\mathrm{iter}}^{\mathrm{num}}(\theta)
+    =8\leq\sup_{\theta\in\Theta_0}N_{\mathrm{iter}}^{\mathrm{num}}(\theta).
+\end{equation}
+
+\section{Certification over the full parameter domain}
+
+An independent implementation of the partitioning method
+in~\cite{arnstrom_unifying_2022} uses exact rational arithmetic,
+zero tolerances, and the same cold start. The lowest row
+index of $G$ breaks ties. For each working set, the KKT system
+gives an affine candidate and affine multipliers, so feasibility and
+multiplier tests define half-planes.
+
+\noindent\textbf{Blocking comparisons.}
+The blocking test requires an additional argument. Let $U\in[-1,1]^N$
+be the current iterate and $y=a+M\theta\in\mathbb R^N$ the candidate for
+a fixed working set, with $a\in\mathbb R^N$ and $M\in\mathbb R^{N\times2}$.
+For a row $G_i$ with $G_i y>1$, the direction $d=y-U$ satisfies
+$G_i d>0$. The fraction of the step to that bound is
+\[
+  \tau_i=\frac{1-G_iU}{G_i d}
+        =1-\frac{G_i y-1}{G_i d}\in[0,1).
+\]
+For two violated rows $i,j\in\{1,\ldots,2N\}$, row $i$ blocks no later
+than row $j$ precisely when
+\[
+ (G_i y-1)G_jd\ \geq\ (G_j y-1)G_id.
+\]
+\clearpage
+\noindent\textbf{Affine partition.}
+Before the first removal, $d$ is proportional to $M\theta$ for this
+zero start. The products $(G_i M\theta)(G_j M\theta)$ cancel, leaving
+an affine test. After a removal, the last removed constraint and the
+current working set determine the direction up to a positive scale.
+That scale cancels from the comparison, again leaving an affine test.
+Exact half-plane intersections track all branches, including boundary ties.
+
+Let $N_{\mathrm{iter}}^{\mathrm{ex}}(\theta)\in\mathbb N_{>0}$ count iterations in exact arithmetic. The 691 terminal subregions give 137 distinct sequences.
+The solver attains its maximum of eight iterations at
+$\theta=[-1,1.125]^\top$. Hence the exact-arithmetic count satisfies
+\begin{equation}
+\label{eq:double-integrator-certified-iterations}
+    \max_{\theta\in\Theta_0}N_{\mathrm{iter}}^{\mathrm{ex}}(\theta)
+    =8.
+\end{equation}
+On the grid, this variant visits 125 sequences. Sampling
+captures the maximum but misses 12 paths. The bound applies
+to the idealized algorithm. Floating-point decisions and
+execution time require separate analysis~\cite{arnstrom_exact_2023}.
+
+\section{Closed-loop computational performance}
+\label{subsubsec:closed_loop_complexity}
+
+From $x_0=[2,0]^\top$, the controller solves~\eqref{eq:complexity_benchmark_mpqp}
+at each of 30 samples over $6$~s. It uses the current state
+as the parameter, repeats the numerical cold start, and applies
+the first optimal input. Both states approach zero, and inputs
+satisfy their bounds within tolerance.
+Figure~\ref{fig:closed_loop_complexity} shows a peak of five
+iterations, below the grid maximum of eight, and one iteration
+per sample from $3$~s onwards.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.70\linewidth]{chapters/content/complexity_figures/closed_loop_summary.pdf}
+    \caption{Double-integrator regulation from $x_0=[2,0]^\top$
+    and active-set iterations per MPC update.}
+    \label{fig:closed_loop_complexity}
+\end{figure}
+

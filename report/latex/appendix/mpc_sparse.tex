@@ -1,0 +1,193 @@
+\chapter{Sparse Linear MPC Benchmark}
+\label{app:lti_sparse}
+\section{Experimental Setup for LTI MPC}
+\label{subsubsec:lti_mpc_experimental_setup}
+
+The benchmark in Section~\ref{subsec:optimization_numerical_experiments} solves~\eqref{eq:background-standard-mpc} for the
+dynamics~\eqref{eq:background-lti-dynamics} with $N=20$,
+$n_x\in\{3,6,9,20,50,100\}$,
+$n_u=\max\{1,\operatorname{round}(n_x/3)\}$ (nearest integer),
+$Q=P=I_{n_x}$, $R=0.05I_{n_u}$, input bounds
+$-1\leq u_{k,i}\leq1$ ($i=1,\ldots,n_u$, $k=0,\ldots,N-1$), and
+no explicit state constraints. For each $n_x$, a common matrix
+$A_{\mathrm{G}}\in\mathbb{R}^{n_x\times n_x}$ with independent
+standard Gaussian entries yields five state-transition
+matrices $A_s\in\mathbb{R}^{n_x\times n_x}$
+\begin{equation}
+    A_s = 0.95\,
+    \frac{A_{\mathrm{G}}\odot M_s}
+         {\|A_{\mathrm{G}}\odot M_s\|_2},
+    \qquad s\in\{1,\ldots,5\},
+    \label{eq:lti_sparsity_normalization}
+\end{equation}
+where $M_s\in\{0,1\}^{n_x\times n_x}$ is a sparsity mask, $\odot$
+the Hadamard product, and $\|\cdot\|_2$ the induced 2-norm. The five masks, in order, are diagonal, tridiagonal, banded
+(Band-2, half-bandwidth two), randomly sparse, and dense
+(Figure~\ref{fig:lti_coupling_structures}).
+The randomly sparse mask retains the diagonal and targets
+$20\%$ density, subject to rounding and a minimum density
+of $1/n_x$. At $n_x=3$, this mask coincides with the
+diagonal mask, and Band-2 coincides with the dense mask. Since
+$\rho(A_s)\leq\|A_s\|_2=0.95<1$, with $\rho(\cdot)$ the spectral
+radius, the zero-input dynamics are asymptotically stable. For each $n_x$, all five structures share the input matrix
+$B\in\mathbb{R}^{n_x\times n_u}$, with independent standard
+Gaussian entries, and the initial state $x_0\in\mathbb{R}^{n_x}$,
+drawn from $\mathcal{N}(0,64I_{n_x})$.
+The random number generator uses seed 2026.
+
+The implementation augments the sparse decision vector of
+Section~\ref{subsec:sparse_condensed_mpc} with $\hat{x}_0$
+and orders the variables by stage, giving
+\begin{equation}
+    z=\bigl[\hat{x}_0^\top,\,u_0^\top,\,\ldots,\,
+    \hat{x}_{N-1}^\top,\,u_{N-1}^\top,\,\hat{x}_N^\top\bigr]^\top
+    \in\mathbb{R}^{n_z},
+    \quad n_z=(N+1)n_x+Nn_u.
+\end{equation}
+The resulting QP is
+\begin{equation}
+    \min_{z\in\mathbb{R}^{n_z}}\;\frac{1}{2}z^\top H z
+    \quad\text{s.t.}\quad
+    A_{\mathrm{eq}}z=b_{\mathrm{eq}},\;\;
+    \underline{z}\leq z\leq\overline{z},
+    \label{eq:sparse_lti_mpc_benchmark}
+\end{equation}
+where $H=\operatorname{diag}(Q,R,\ldots,Q,R,P)
+\in\mathbb{R}^{n_z\times n_z}$ is the positive-definite
+block-diagonal Hessian. Scaling the original MPC cost
+by $1/2$ preserves its minimizer.
+Only control inputs have finite bounds in
+$\underline{z}\in(\mathbb{R}\cup\{-\infty\})^{n_z}$
+and $\overline{z}\in(\mathbb{R}\cup\{+\infty\})^{n_z}$.
+
+For $A=A_s$, the block-banded matrix
+$A_{\mathrm{eq}}\in\mathbb{R}^{p\times n_z}$
+and $b_{\mathrm{eq}}\in\mathbb{R}^{p}$, with
+$p=(N+1)n_x$, enforce $\hat{x}_0=x_0$ and
+$\hat{x}_{k+1}-A\hat{x}_k-Bu_k=0$
+for $k=0,\ldots,N-1$.
+The primal active-set solver starts from zero inputs,
+the corresponding feasible state trajectory, and an
+empty working set. At iteration $\ell\in\mathbb{Z}_{\geq0}$,
+let $\mathcal{W}^{(\ell)}\subseteq\{1,\ldots,n_z\}$
+index the variables fixed at their bounds and
+$\mathcal{F}\equiv\mathcal{F}^{(\ell)}
+=\{1,\ldots,n_z\}\setminus\mathcal{W}^{(\ell)}$
+index the free variables.
+
+At the feasible iterate $z^{(\ell)}\in\mathbb{R}^{n_z}$,
+the solver computes the free components of the search
+direction $d_{\mathcal{F}}^{(\ell)}
+\in\mathbb{R}^{|\mathcal{F}|}$ and the equality
+multipliers $\lambda_{\mathrm{eq}}^{(\ell)}
+\in\mathbb{R}^{p}$ from
+\begin{equation}
+    \underbrace{
+    \begin{bmatrix}
+        H_{\mathcal{F}\mathcal{F}} & A_{\mathrm{eq},\mathcal{F}}^\top\\
+        A_{\mathrm{eq},\mathcal{F}} & 0
+    \end{bmatrix}}_{K^{(\ell)}}
+    \begin{bmatrix}
+        d_{\mathcal{F}}^{(\ell)}\\
+        \lambda_{\mathrm{eq}}^{(\ell)}
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+        -(Hz^{(\ell)})_{\mathcal{F}}\\ 0
+    \end{bmatrix},
+    \label{eq:lti_benchmark_kkt}
+\end{equation}
+where $K^{(\ell)}\in
+\mathbb R^{(p+|\mathcal F|)\times(p+|\mathcal F|)}$.
+The subscript $\mathcal F$ restricts the corresponding
+rows or columns to free variables, and
+$d_{\mathcal W^{(\ell)}}^{(\ell)}=0$.
+Since only inputs have finite bounds, the state columns
+of $A_{\mathrm{eq},\mathcal{F}}$ form a block lower
+triangular matrix with identity diagonal blocks.
+Consequently, $A_{\mathrm{eq},\mathcal{F}}$ has full
+row rank, which, together with $H\succ0$, ensures
+the nonsingularity of $K^{(\ell)}$.
+
+The benchmark uses the computational environment
+described in Section~\ref{subsec:preliminary_memory_timing}.
+MATLAB solves the sparse linear systems using the
+backslash operator. All 30 test cases satisfy the
+primal feasibility checks. After warm-up, the benchmark
+times three batches per case, with $40,20,10,4,2,1$
+solves per batch for $n_x=3,6,9,20,50,100$,
+respectively. Each solve starts from the same
+feasible point for that instance.
+
+The metrics are the median of the three batch means
+$T_{\mathrm{med}}\in\mathbb{R}_{\geq0}$,
+the iteration count $N_{\mathrm{iter}}\in\mathbb{N}_{>0}$,
+the number of nonzeros in the final assembled KKT matrix,
+and the normalized solve time
+\begin{equation}
+    \tau_{\mathrm{iter}}
+    \coloneqq
+    \frac{T_{\mathrm{med}}}{N_{\mathrm{iter}}}
+    \in\mathbb{R}_{\geq0},
+    \label{eq:average_iteration_time}
+\end{equation}
+which includes linear solves, working-set updates and overhead.
+
+\section{Influence of Sparsity and Dynamical Coupling}
+\label{subsubsec:lti_mpc_sparsity}
+
+Median solve times generally increase with $n_x$,
+particularly for dense and randomly sparse models.
+Iteration counts range from two to seven without a
+monotonic dependence on $n_x$
+(Figure~\ref{fig:lti_mpc_performance}).
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=.95\linewidth]
+    {chapters/content/mpc_sparse_lti_figures/01_performance_scalability.pdf}
+    \caption{Median solver execution time (left) and active-set
+    iteration count (right) versus state dimension for the five
+    coupling structures ($N=20$).}
+    \label{fig:lti_mpc_performance}
+\end{figure}
+
+With $\operatorname{nnz}(\cdot)$ the number of nonzero entries,
+\begin{equation}
+    \operatorname{nnz}(A_{\mathrm{eq}})
+    =(N+1)n_x+
+    N\bigl(\operatorname{nnz}(A)+\operatorname{nnz}(B)\bigr).
+    \label{eq:nnz_aeq_lti}
+\end{equation}
+Since $H$ is diagonal and positive definite, an empty
+working set yields $n_z+2\operatorname{nnz}(A_{\mathrm{eq}})$
+nonzeros in~\eqref{eq:lti_benchmark_kkt}.
+As $B$ is dense and only inputs have finite bounds,
+fixing one input removes one diagonal Hessian entry
+and $2n_x$ off-diagonal KKT entries, yielding
+\begin{equation}
+    \operatorname{nnz}(K^{(\ell)})
+    =n_z+2\operatorname{nnz}(A_{\mathrm{eq}})
+    -(1+2n_x)|\mathcal{W}^{(\ell)}|,
+    \label{eq:nnz_kkt_lti}
+\end{equation}
+where $|\mathcal{W}^{(\ell)}|$ denotes the working-set
+cardinality. Equations~\eqref{eq:nnz_aeq_lti}
+and~\eqref{eq:nnz_kkt_lti} relate model sparsity and
+working-set size to the structure of the KKT systems.
+
+Figure~\ref{fig:lti_mpc_kkt_analysis} shows the final KKT
+nonzero counts and normalized solve times
+defined in~\eqref{eq:average_iteration_time}.
+Table~\ref{tab:lti_mpc_sparsity_results} reports the $n_x=100$ case.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=.95\linewidth]
+    {chapters/content/mpc_sparse_lti_figures/02_kkt_analysis.pdf}
+    \caption{Nonzeros in the final assembled KKT matrix (left) and
+    solver time per iteration (right) for the five coupling
+    structures. The counts exclude factorization fill-in.}
+    \label{fig:lti_mpc_kkt_analysis}
+\end{figure}
+

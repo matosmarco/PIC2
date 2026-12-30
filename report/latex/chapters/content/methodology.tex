@@ -1,0 +1,437 @@
+\chapter{Methodology}
+\label{chap:methodology}
+
+The offline problem in~\eqref{eq:complexity-aware-model-selection}
+selects a predictor for MPC. This chapter specifies how to construct
+candidates, evaluate their closed-loop performance, and test whether
+the controller can meet its deadline.
+
+\section{Proposed Research Framework}
+\label{sec:proposed_research_framework}
+
+Let $N,L\in\mathbb N_{>0}$ denote the prediction horizon and
+number of retained states. Under the assumptions of Proposition~\ref{prop:invariance},
+the condensed Hessian and constraint matrix remain
+invariant for $L\geq N-1$. The hypothesis is that, for histories obtained from
+comparable trajectories, increasing $L$ beyond this
+threshold affects preparation time more than solve time. Changes in the range of admissible free responses may
+still affect iteration counts and certification effort.
+
+Model refinement uses training and validation data under common
+operating conditions. Independent scenarios test the selected controller.
+
+\section{Reference Systems and Predictive Proxy Design}
+\label{sec:reference_systems_predictive_proxy_design}
+
+Structured linear benchmarks vary state dimension and coupling.
+The three-state fractional-order system in
+Section~\ref{sec:preliminary_numerical_experiments} isolates truncation
+error by keeping all lag coefficients and the input matrix fixed.
+
+\noindent\textbf{Neuroscience benchmark.}
+The proposed benchmark uses simulated states and inputs
+from a nonlinear model of seizure dynamics. The
+Epileptor~\cite{jirsa_nature_2014} is one candidate.
+The choice remains open and depends on access to
+reproducible equations, a meaningful stimulation channel,
+and an observable measure of seizure activity.
+Simulated trajectories provide data for fitting and
+testing linear fractional-order predictors, following
+the modeling approach~\cite{chatterjee_fractional-order_2020}.
+This comparison includes both truncation error and
+mismatch with the nonlinear dynamics.
+
+The simulation protocol assumes access to the sampled
+reference state $x_t\in\mathbb R^{n_x}$,
+$t\in\mathbb Z_{\geq0}$, $n_x\in\mathbb N_{>0}$.
+One possible input model adds $b\,u_t$ to the vector
+field over each sampling interval, with bounded
+$u_t\in\mathbb R$. For $b,c\in\mathbb R^{n_x}$, the
+output $y_t=c^\top x_t\in\mathbb R$ tracks a baseline
+$y_{\mathrm{ref}}\in\mathbb R$. A possible stage cost
+$q_y(y_t-y_{\mathrm{ref}})^2+r_u u_t^2$, with
+$q_y,r_u\in\mathbb R_{>0}$, yields the quadratic weights
+$Q=q_ycc^\top$ and $R=r_u$. Each comparison fixes the
+model variant, channels, baseline, weights, bounds,
+integration step, sampling period, and disturbances.
+Separate trajectories cover seizure onset, sustained
+activity, and recovery.
+
+\noindent\textbf{Candidate construction.}
+For a common history $\xi\in\Xi$ and input
+$u\in\mathcal U\subseteq\mathbb R^{n_u}$, $n_u\in\mathbb N_{>0}$,
+the successor states $f_{\mathrm{ref}}(\xi,u)$ and
+$\hat f_{\phi,L}(\xi,u)$ share the physical coordinates of
+Section~\ref{subsec:expected-fidelity-real-time-feasibility}.
+The parameter vector $\phi\in\mathcal P_L$ fixes the coefficients. The finite set
+$\mathcal L=\{L_1,\ldots,L_{n_L}\}\subset\mathbb N_{>0}$,
+with $n_L\in\mathbb N_{>0}$ and $L_1<\cdots<L_{n_L}$,
+indexes memory
+lengths or model orders. Alternative reduced-order or data-driven
+models may enter the comparison if they preserve the convex mpQP
+structure and reconstruct the same physical quantities.
+
+For models that require identification, let
+$(\xi_i,u_i,x_i^+)\in\Xi\times\mathcal U\times\mathbb R^{n_x}$
+denote training sample $i$, with successor state $x_i^+$.
+For $M_{\mathrm{tr}}\in\mathbb N_{>0}$ samples, one possible fit is
+\begin{equation}
+\label{eq:methodology_identification}
+    \hat\phi_L\in\arg\min_{\phi\in\mathcal P_L}
+    \left\{
+    \frac{1}{M_{\mathrm{tr}}}\sum_{i=1}^{M_{\mathrm{tr}}}
+    \bigl\|x_i^+-\hat f_{\phi,L}(\xi_i,u_i)\bigr\|_{W_{\mathrm{id}}}^2
+    +\lambda_{\mathrm{id}}\mathcal R_L(\phi)
+    \right\},
+\end{equation}
+where $\mathcal P_L\subseteq\mathbb R^{n_\phi}$,
+$n_\phi\in\mathbb N_{>0}$, $W_{\mathrm{id}}\in\mathbb R^{n_x\times n_x}$
+is symmetric positive semidefinite,
+$\mathcal R_L\colon\mathcal P_L\to\mathbb R_{\geq0}$ penalizes model
+parameters, and $\lambda_{\mathrm{id}}\in\mathbb R_{\geq0}$ controls regularization.
+Training inputs must excite the relevant dynamics within admissible
+bounds. Validation selects hyperparameters and candidates.
+Separate trajectories or disjoint segments ensure that
+each history and its prediction targets lie entirely
+within one data partition. Each predictor initializes
+its memory from the available reference history.
+Equation~\eqref{eq:methodology_identification} estimates
+parameters through one-step prediction, while model
+selection evaluates fidelity over the full horizon.
+
+\section{MPC Formulation and Implementation}
+\label{sec:mpc_formulation_implementation}
+
+Each benchmark fixes the sampling period, horizon, objective, and
+physical constraints in~\eqref{eq:online-mpc}. The cost assigns no extra
+weight to stored states. Nominal state constraints apply at steps
+$1,\ldots,N$. Each controller applies the first optimal input when available.
+If the solver detects infeasibility, the controller uses the fallback
+input $u_{\mathrm{fb}}\in\mathcal U$. Each experiment specifies how to handle numerical
+failures. Runs without a valid control action count
+as incomplete. Each update uses the actual input
+and the resulting reference state.
+
+All candidates share solver settings. Checks cover
+convexity, feasibility, rank, definiteness, and KKT
+residuals. An independent solver checks selected
+solutions. The comparison considers the formulations
+introduced in Section~\ref{subsec:sparse_condensed_mpc}.
+
+\begin{samepage}
+\refstepcounter{invarianceprop}\label{prop:invariance}
+\noindent\textbf{Proposition~\theinvarianceprop{} (invariance under simple truncation).} Let $A_j\in\mathbb R^{n_x\times n_x}$, $j\in\mathbb Z_{\geq0}$, and
+$B\in\mathbb R^{n_x\times n_u}$ be fixed. For $k=0,\ldots,N-1$, consider
+$\hat x_{k+1}=\sum_{j=0}^{L-1}A_j\hat x_{k-j}+Bu_k$, where
+$\hat x_k\in\mathbb R^{n_x}$ and $u_k\in\mathbb R^{n_u}$ denote the
+predicted state and input. The initial history supplies $\hat x_{1-L},\ldots,\hat x_0$.
+Fix $N$, the quadratic weights on physical states and
+inputs, and the matrices and bounds in the common
+constraint representation $D_xX+D_uU\leq d$ defined
+below. For $L\geq N-1$, the forced response matrix,
+fully condensed Hessian, and inequality coefficient
+matrix are independent of $L$.\par
+\end{samepage}
+
+\noindent\textit{Proof.}
+For a known history $z_t^{(L)}=[x_t^\top,\ldots,x_{t-L+1}^\top]^\top
+\in\mathbb R^{Ln_x}$ and input sequence $U\in\mathbb R^{Nn_u}$,
+linearity gives the stacked prediction
+\begin{equation}
+\label{eq:methodology_free_response}
+    X=\Gamma_L U+w_L\in\mathbb R^{Nn_x},
+    \qquad w_L=\Phi_L z_t^{(L)},
+\end{equation}
+where
+$\Gamma_L\in\mathbb R^{Nn_x\times Nn_u}$,
+$\Phi_L\in\mathbb R^{Nn_x\times Ln_x}$, and
+$w_L\in\mathbb R^{Nn_x}$ is the response to zero future inputs.
+With zero initial history in~\eqref{eq:methodology_free_response},
+the forced state $p_k^{\mathrm u}\in\mathbb R^{n_x}$
+satisfies
+\begin{equation}
+\label{eq:methodology_forced_response}
+    p_k^{\mathrm u}=Bu_{k-1}+
+    \sum_{j=0}^{\min\{L-1,k-2\}}
+    A_jp_{k-1-j}^{\mathrm u},
+    \qquad k=1,\ldots,N,
+\end{equation}
+where an empty sum equals zero. Thus $p_1^{\mathrm u}=Bu_0$,
+and every state on the right of~\eqref{eq:methodology_forced_response}
+has index less than $k$. By induction, $p_k^{\mathrm u}$
+uses no lag matrix beyond $A_{k-2}$ for $k\geq2$. All lengths $L\geq N-1$ therefore yield the same
+$\Gamma_L=\Gamma$. For $N=1$ the result holds for every $L$.
+
+The physical constraints take the form $D_xX+D_uU\leq d$,
+with $D_x\in\mathbb R^{m_g\times Nn_x}$,
+$D_u\in\mathbb R^{m_g\times Nn_u}$, $d\in\mathbb R^{m_g}$, and
+$m_g\in\mathbb N_{>0}$. With the block weights $\bar Q\succeq0$
+and $\bar R\succ0$ of Section~\ref{subsec:sparse_condensed_mpc},
+the zero-reference QP, up to a constant in $U$, is
+\begin{equation}
+\label{eq:methodology_candidate_qp}
+\begin{gathered}
+    \min_{U\in\mathbb R^{Nn_u}}\quad
+      \tfrac12 U^\top H U+f(w_L)^\top U
+      \qquad\text{subject to}\quad G U\leq h(w_L),\\
+    \begin{aligned}
+    H&=2(\Gamma^\top\bar Q\Gamma+\bar R),
+    & f(w_L)&=2\Gamma^\top\bar Q w_L,\\
+    G&=D_x\Gamma+D_u,
+    & h(w_L)&=d-D_xw_L.
+    \end{aligned}
+\end{gathered}
+\end{equation}
+Thus $H\in\mathbb R^{Nn_u\times Nn_u}$ and $G\in\mathbb R^{m_g\times Nn_u}$
+are fixed. Only $f(w_L)\in\mathbb R^{Nn_u}$ and
+$h(w_L)\in\mathbb R^{m_g}$ carry history into the QP.
+A fixed tracking reference adds a common linear term.\hfill$\square$
+
+Refitting the input matrix or relevant lag coefficients at each $L$
+can change the forced response matrix.
+
+\section{Computational Complexity Analysis and Certification}
+\label{sec:computational_complexity_analysis_certification}
+
+\noindent\textbf{Parameter domains.}
+For $L\geq N-1$, consider history domains
+$\Theta_L\subseteq\mathbb R^{Ln_x}$ for the same operating conditions
+and their images $\Theta_L^w=\Phi_L(\Theta_L)\subseteq\mathbb R^{Nn_x}$.
+Fix all other online data. Assume that the deterministic
+solver terminates on the covering set defined below
+and uses history only through $w_L$, including during
+initialization. Its iteration count
+$\nu(w)\in\mathbb Z_{\geq0}$ satisfies
+\begin{equation}
+\label{eq:methodology_response_domain}
+    \sup_{z\in\Theta_L}\nu(\Phi_L z)
+    =\sup_{w\in\Theta_L^w}\nu(w)
+    \leq\sup_{w\in\mathcal W_{\mathrm{cov}}}\nu(w),
+\end{equation}
+where $\mathcal W_{\mathrm{cov}}\subseteq\mathbb R^{Nn_x}$
+contains all images under comparison. A finite certified
+bound on the last supremum covers every such $L$,
+including any infeasibility branches. Pointwise
+termination alone does not establish this bound.
+Although the ambient dimension $Nn_x$ remains fixed,
+the rank of $\Phi_L$, domain geometry, worst-case
+iteration count, and certification effort may change.
+Warm starts that depend on other information require
+an extended parameter description.
+
+\noindent\textbf{Experiment on memory length.}
+For $N\in\{10,20\}$, the three-state benchmark uses
+$L\in\{1,2,5,10,20,40,80\}\cup\{N-2,N-1,N\}$.
+The largest absolute entries of $H_L-H_{80}$ and
+$G_{\mathrm{qp},L}-G_{\mathrm{qp},80}$ quantify changes
+in~\eqref{eq:methodology_candidate_qp} with $\Gamma_L$
+replacing $\Gamma$. The benchmark compares histories
+sampled from a box with windows from reference
+trajectories. Neither sample establishes domain coverage.
+
+For $L\geq N-1$, a solver-only test reuses the QP
+vectors computed from $w_{80}$ and a common cold start.
+This fixes the numerical problem without requiring
+$w_{80}\in\Theta_L^w$ for every $L$. A second test
+extracts each predictor's window from the same history,
+recomputes $w_L$, and measures preparation and solution
+times separately. The comparisons use solver status,
+iteration count, and first input.
+
+\noindent\textbf{Structure and workload.}
+The analysis tracks QP and parameter dimensions, constraint counts,
+and KKT sizes. For $M\in\mathbb R^{m_M\times n_M}$ with
+$m_M,n_M\in\mathbb N_{>0}$, the fraction of nonzero entries is
+$\operatorname{nnz}(M)/(m_Mn_M)$. If $M$ is square and nonsingular,
+$\kappa_2(M)=\|M\|_2\|M^{-1}\|_2$ measures conditioning.
+Direct dense evaluation of $\Phi_Lz_t^{(L)}$ requires
+$NLn_x^2$ multiplications per update. The maps from
+$w_L$ to $f$ and $h$ have fixed dimensions for
+$L\geq N-1$. Operation counts distinguish initialization
+from per-iteration work, including factorizations,
+updates, triangular solves, matrix--vector products,
+gradients, and feasibility checks. Sparse estimates
+account for ordering and fill-in.
+
+\noindent\textbf{Measurements.}
+Each comparison fixes solver $\mathcal S$, hardware $\mathrm{HW}$,
+precision, ordering, tolerances, and stopping rules. The record
+includes processor, memory, operating system, software versions,
+and thread count. Grids or targeted samples yield
+$M_{\mathrm c}\in\mathbb N_{>0}$ instances $q_i\in\mathcal I_\Theta$
+as in Section~\ref{sec:complexity-certification}. For the same implementation,
+arithmetic, and initialization policy,
+$N_{\max}^{\mathrm{emp}}=\max_i N_{\mathrm{iter}}(q_i)\leq N_{\max}(\Theta)$.
+With $M_{\mathrm r}\in\mathbb N_{>0}$ repetitions after warm-up,
+the largest observed total time is
+\begin{equation}
+\label{eq:methodology_empirical_maximum_time}
+ T_{\max}^{\mathrm{emp}}(\phi,L)=
+ \max_{\substack{1\le i\le M_{\mathrm c}\\1\le r\le M_{\mathrm r}}}\left\{T_{\mathrm{prep}}^{(i,r)}(\phi,L)
+                  +T_{\mathrm{solve}}^{(i,r)}(\phi,L)\right\}.
+\end{equation}
+Both times refer to the same run in seconds and cover
+the operations in~\eqref{eq:online-computation-budget}.
+The protocol reports medians, dispersion measures,
+upper quantiles, and maxima for preparation, solution,
+and total time separately. The preliminary measurements
+in Section~\ref{subsec:preliminary_memory_timing}
+exclude history-buffer updates and therefore report
+subtotals. Identification, constant matrix construction,
+and certification take place offline.
+
+\noindent\textbf{Certification.}
+Section~\ref{subsec:active_set_numerical_example} provides a pilot for
+active-set certification~\cite{cimini_exact_2017,arnstrom_unifying_2022}.
+The comparison tracks certification time, memory use, and region
+counts as the domains in~\eqref{eq:methodology_response_domain}
+change. An iteration bound in exact arithmetic leaves execution time
+on the target platform undetermined~\cite{arnstrom_exact_2023}.
+
+The certificate in~\eqref{eq:problem-certified-bound} must cover
+preparation, solution, infeasibility detection, fallback selection,
+and numerical failure handling. A missing or inconclusive certificate
+leaves compliance unresolved. A run violates the deadline at sample $t$
+if $T_{\mathrm{online}}(t)>\mathcal{B}(t)$.
+
+\section{Predictive Fidelity and Closed-Loop Performance Evaluation}
+\label{sec:predictive_fidelity_closed_loop_evaluation}
+
+\noindent\textbf{Prediction over the MPC horizon.}
+Each of $M_{\mathrm{ev}}\in\mathbb N_{>0}$ windows starts from
+the updated reference history. All models receive the same inputs
+and propagate their own predictions without new measurements. Let
+$x_j^{(i)},\hat x_j^{(i)}(\phi,L)\in\mathbb R^{n_x}$ denote reference
+and predicted states at step $j=1,\ldots,N$ in window
+$i=1,\ldots,M_{\mathrm{ev}}$. With the common distribution and weights in
+\eqref{eq:expected-horizon-prediction-error}, the sample estimates are
+\begin{equation}
+\label{eq:methodology_multistep_prediction_error}
+\begin{aligned}
+ \widehat E_{\mathrm{pred}}^{(j)}(\phi,L)
+ &=\frac{1}{M_{\mathrm{ev}}}\sum_{i=1}^{M_{\mathrm{ev}}}
+ \left\|x_j^{(i)}-\hat x_j^{(i)}(\phi,L)\right\|_W^2,\\
+ \widehat E_{\mathrm{pred},N}(\phi,L)
+ &=\rho_N\!\left(\widehat E_{\mathrm{pred}}^{(1)}(\phi,L),\ldots,
+                  \widehat E_{\mathrm{pred}}^{(N)}(\phi,L)\right).
+\end{aligned}
+\end{equation}
+For the same windows,
+$\widehat E_{\mathrm{pred}}^{(1)}=\widehat E_{\mathrm{pred}}$
+estimates the one-step error.
+With $W=I_{n_x}/n_x$ and the arithmetic mean for $\rho_N$,
+$\sqrt{\widehat E_{\mathrm{pred},N}}$ gives the RMSE over windows,
+steps, and components. A free run
+tests error accumulation without reinitialization. It answers a
+different question from an MPC prediction window.
+
+\noindent\textbf{Control performance.}
+Across a common finite nonempty scenario set $\Sigma$, each controller
+chooses its own inputs under identical initial conditions, references,
+and disturbances. For $\sigma\in\Sigma$, the cost over
+$N_{\mathrm{sim}}\in\mathbb N_{>0}$ steps uses reference-system states
+$x_t^{(\sigma)}\in\mathbb R^{n_x}$ and applied inputs
+$u_t^{(\sigma)}\in\mathbb R^{n_u}$, including fallback actions. The scenario and mean costs are
+\begin{equation}
+\label{eq:methodology_closed_loop_cost}
+\begin{aligned}
+ J_{\mathrm{cl}}^{(\sigma)}(\phi,L)
+ &=\sum_{t=0}^{N_{\mathrm{sim}}-1}
+ \ell_{\mathrm{cl}}\bigl(x_t^{(\sigma)},u_t^{(\sigma)}\bigr)
+ +\ell_{\mathrm f}\bigl(x_{N_{\mathrm{sim}}}^{(\sigma)}\bigr),\\
+ J_{\mathrm{cl}}(\phi,L)&=\frac{1}{|\Sigma|}
+       \sum_{\sigma\in\Sigma}J_{\mathrm{cl}}^{(\sigma)}(\phi,L),
+\end{aligned}
+\end{equation}
+where
+$\ell_{\mathrm{cl}}\colon\mathbb R^{n_x}\times\mathbb R^{n_u}\to\mathbb R_{\geq0}$
+and $\ell_{\mathrm f}\colon\mathbb R^{n_x}\to\mathbb R_{\geq0}$
+denote common stage and terminal costs, with $\ell_{\mathrm f}=0$
+if omitted. Tracking costs also depend on the prescribed reference
+at each step. Worst observed and weighted costs, tracking error,
+settling time, transient response, and control effort provide
+supplementary comparisons.
+
+\noindent\textbf{Constraint satisfaction.}
+Let $g_x\colon\mathbb R^{n_x}\to\mathbb R^{m_x}$ and
+$g_u\colon\mathbb R^{n_u}\to\mathbb R^{m_u}$ denote the residuals of
+$g_x(x)\leq0$ and $g_u(u)\leq0$, with $m_x,m_u\in\mathbb Z_{\geq0}$.
+Each component uses a common positive scale across candidates.
+
+The maximum observed violation is
+\begin{equation}
+\label{eq:methodology_closed_loop_constraint_violation}
+ V_{\mathrm{cl}}(\phi,L)=\max_{\sigma\in\Sigma}\max\left\{
+ \max_{0\leq t\leq N_{\mathrm{sim}}}
+ \|[g_x(x_t^{(\sigma)})]_+\|_\infty,\,
+ \max_{0\leq t<N_{\mathrm{sim}}}
+ \|[g_u(u_t^{(\sigma)})]_+\|_\infty\right\},
+\end{equation}
+where $[\cdot]_+$ applies $[a]_+=\max\{a,0\}$ to each real component,
+$\|\cdot\|_\infty$ denotes the infinity norm, and an absent group
+contributes zero.
+This metric includes the initial state, even though nominal state constraints
+start at step one. The assessment also records violation frequency and duration, infeasible
+QPs, numerical failures, and invalid actions across all scenarios.
+A zero maximum indicates no observed violations in the test scenarios.
+
+\noindent\textbf{Sensitivity analysis.}
+Initial simulations assume timely solutions. Separate tests vary
+delays under a fixed update policy, histories, model parameters,
+identification data, disturbances, and measurement noise.
+Formal robustness or recursive feasibility claims require separate
+analysis under the assumptions of the selected MPC design.
+
+\vspace{-0.3 cm}
+\section{Complexity-Aware Predictive Model Selection}
+\label{sec:complexity_aware_predictive_model_selection}
+
+Let $\mathcal M_{\mathrm{eval}}\subseteq
+\mathcal M_{\mathrm{mpQP}}$ denote the candidates with
+complete validation runs and well-defined metrics,
+as in Section~\ref{subsec:expected-fidelity-real-time-feasibility}.
+For a budget $\mathcal B\in\mathbb R_{>0}$ and tolerances
+$\delta,\varepsilon\in\mathbb R_{\geq0}$, the validation
+procedure uses the sample estimate
+in~\eqref{eq:methodology_multistep_prediction_error}
+to implement~\eqref{eq:complexity-aware-model-selection}.
+The admissible set and selection rule are
+\begin{equation}
+\label{eq:methodology_restricted_model_selection}
+\begin{aligned}
+ \widehat{\mathcal C}_{\mathrm{adm}}
+  &=\bigl\{(\phi,L)\in\mathcal M_{\mathrm{eval}}\mid
+     \overline T_{\mathrm{online}}(\phi,L)\leq\mathcal B,\,
+     \widehat E_{\mathrm{pred},N}(\phi,L)\leq\delta,\,
+     V_{\mathrm{cl}}(\phi,L)\leq\varepsilon\bigr\},\\
+ (\phi^\star,L^\star)&\in\arg\min_{(\phi,L)\in\widehat{\mathcal C}_{\mathrm{adm}}}
+ J_{\mathrm{cl}}(\phi,L)
+ \qquad\text{if }\widehat{\mathcal C}_{\mathrm{adm}}\ne\varnothing.
+\end{aligned}
+\end{equation}
+Incomplete runs require a failure report. Prediction
+and constraint-violation tests use validation data.
+The timing bound covers all admissible instances and
+execution conditions for the given solver and platform.
+Without a finite certificate, set
+$\overline T_{\mathrm{online}}=+\infty$ for selection.
+A common iteration bound
+from~\eqref{eq:methodology_response_domain} still requires
+a bound on each candidate's preparation time.
+
+Each comparison fixes $\rho_N$, weights, and tolerances in advance.
+Sensitivity tests vary $\mathcal B$, $\delta$, and $\varepsilon$
+without assuming monotonicity in $L$. Among predictors meeting the
+fidelity and violation limits with finite timing bounds, the Pareto
+front retains those for which no competitor improves mean cost or
+certified time without worsening the other criterion.
+
+If no candidate qualifies, the analysis distinguishes
+failed criteria, observed overruns, and unavailable or
+conservative bounds. This conclusion applies only to
+the tested candidates. Empirical comparisons may rank
+complete runs by closed-loop cost and measured execution
+time without claiming certified feasibility.
+Independent test scenarios assess prediction, control cost, and
+constraint violations after selection. Timing guarantees apply only
+within the original domain and execution conditions.

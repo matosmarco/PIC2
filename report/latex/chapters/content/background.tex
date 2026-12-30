@@ -1,0 +1,1117 @@
+\chapter{Background and Related Work}
+This chapter establishes the theoretical foundations required to address the research problem and situates the investigation within the existing literature. The background is organized into three parts: control systems, covering MPC, predictive dynamics, and model complexity; optimization, with an emphasis on QP formulations and numerical solution methods; and complexity certification, introducing the principles and assumptions underlying computational guarantees.
+
+The review of related work then examines state-of-the-art approaches to predictive-model approximation, computationally efficient MPC, and optimization complexity certification. These approaches are critically compared in terms of their assumptions, applicability, supporting evidence, and limitations, providing a basis for identifying methodological choices and research questions relevant to the proposed investigation.
+
+\vspace{-0.3 cm}
+\section{Control Systems}
+\label{subsec:control-systems}
+
+This section reviews the finite-horizon control formulation 
+introduced in Section~\ref{subsec:online-predictive-control} and the predictive representations used to construct it. The discussion first examines the principal design elements of MPC and then introduces the fractional-order models and finite-memory approximations relevant to this research.
+
+\vspace{-0.3 cm}
+\subsection{Model Predictive Control}
+\label{subsec:model-predictive-control}
+
+Model Predictive Control (MPC) builds on classical optimal
+control and linear-quadratic theory, drawing on the foundations
+established by Bellman and Kalman
+~\cite{bellman_dynamic_1972,kalman_contributions_1960}.
+Early predictive control methods emerged in industrial
+process-control applications in the late 1970s, including
+Model Predictive Heuristic Control~\cite{richalet_model_1978}
+and Dynamic Matrix Control~\cite{qin_survey_2003}.
+Subsequent developments addressed implementation,
+closed-loop stability, and explicit control laws for
+constrained MPC~\cite{j_b_rawlings_tutorial_2000,
+mayne_constrained_2000,bemporad_explicit_2002}.
+
+MPC employs linear or nonlinear predictive dynamics to
+evaluate candidate control sequences over a finite horizon
+subject to operational constraints
+~\cite{qin_survey_2003,mayne_constrained_2000}.
+Consider the discrete-time linear time-invariant (LTI)
+system 
+\begin{equation}
+    x(t+1)=Ax(t)+Bu(t),
+    \label{eq:background-lti-dynamics}
+\end{equation} 
+where $x(t)\in\mathbb{R}^{n_x}$ and
+$u(t)\in\mathbb{R}^{n_u}$ denote the state and control input,
+respectively, with $n_x,n_u\in\mathbb{N}_{>0}$ and
+$t\in\mathbb{Z}_{\geq0}$. The system and input matrices
+satisfy $A\in\mathbb{R}^{n_x\times n_x}$ and
+$B\in\mathbb{R}^{n_x\times n_u}$.
+
+For zero-reference regulation, the general formulation
+in~\eqref{eq:online-mpc} specializes to the canonical
+constrained linear MPC problem
+
+\begin{equation}
+\label{eq:background-standard-mpc}
+\begin{aligned}
+    \min_U\quad &
+        \sum_{k=0}^{N-1}
+        \left(
+            \hat{x}_k^\top Q\hat{x}_k
+            +u_k^\top Ru_k
+        \right)
+        +\hat{x}_N^\top P\hat{x}_N
+    \\
+    \text{subject to}\quad &
+        \hat{x}_0=x(t),\\
+    &
+        \hat{x}_{k+1}=A\hat{x}_k+Bu_k,
+        \quad k=0,\ldots,N-1,\\
+    &
+        \hat{x}_{k+1}\in\mathcal{X},\quad
+        u_k\in\mathcal{U},
+        \quad k=0,\ldots,N-1,
+\end{aligned}
+\end{equation}
+where $N\in\mathbb{N}_{>0}$ denotes
+the prediction horizon,
+$\hat{x}_k\in\mathbb{R}^{n_x}$ the predicted state, and
+$U=[u_0^\top,\ldots,u_{N-1}^\top]^\top
+\in\mathbb{R}^{Nn_u}$ the control sequence, with
+$u_k\in\mathbb{R}^{n_u}$.
+The symmetric weighting matrices
+$Q,P\in\mathbb{R}^{n_x\times n_x}$ and
+$R\in\mathbb{R}^{n_u\times n_u}$ satisfy
+$Q,P\succeq0$ and $R\succ0$, weighting state deviations,
+terminal state deviations, and control effort, respectively.
+The sets $\mathcal{X}\subseteq\mathbb{R}^{n_x}$ and
+$\mathcal{U}\subseteq\mathbb{R}^{n_u}$ define the admissible
+states and inputs. Additional terminal conditions may
+support closed-loop stability
+guarantees~\cite{mayne_constrained_2000}.
+
+The controller follows the receding-horizon principle
+introduced in Section~\ref{subsec:online-predictive-control},
+applying only the first optimal input and updating the
+optimization at each sampling instant.
+
+For polyhedral constraints,
+\eqref{eq:background-standard-mpc} defines a convex
+quadratic program (QP)~\cite{jerez_sparse_2012}.
+Sparse formulations retain predicted states as decision
+variables, whereas fully condensed formulations eliminate
+them through the dynamics, resulting in different matrix
+structures and computational
+requirements~\cite{axehill_controlling_2015}.
+
+Longer prediction horizons and more expressive predictive
+models may increase problem dimensions, dynamical coupling,
+or memory requirements. Computational effort also depends
+on matrix sparsity, conditioning, numerical formulation,
+and solver implementation. These considerations motivate
+the investigation of alternative predictive representations,
+including fractional-order and data-driven models, that
+balance predictive fidelity, closed-loop performance,
+and online computational requirements.
+
+\vspace{-0.3 cm}
+\subsection{Predictive Dynamics and Model Complexity}
+\label{subsec:predictive-dynamics-model-complexity}
+
+The predictive model determines how future system behavior is
+represented within MPC. Conventional finite-dimensional LTI state-space models determine the next state from the current state and
+control input, with the state summarizing the relevant
+past information. However, some dynamical processes exhibit long-range temporal dependencies that may be difficult to capture with low-order Markovian representations. Fractional-order systems
+(FOSs) offer an alternative description in which the evolution of each state component can depend on a weighted history of previous
+states. Such models are particularly relevant to systems exhibiting long-memory effects, including applications in computational neuroscience, where fractional-order dynamics have been investigated to represent temporal dependencies and interactions between neural
+signals~\cite{chatterjee_fractional-order_2020,reed_fractional_2022}.
+
+
+\subsubsection{Discrete-time fractional-order dynamics}
+\label{subsec:discrete_time_fos}
+Here $k\in\mathbb{Z}_{\geq0}$ indexes sampling instants and
+$x_k\in\mathbb{R}^{n_x}$ denotes the state, with $n_x\in\mathbb{N}_{>0}$.
+In~\eqref{eq:online-mpc}, $k$ indexes prediction steps.
+Each component $x_{i,k}\in\mathbb{R}$, $i=1,\ldots,n_x$,
+has order $\alpha_i\in\mathbb{R}_{>0}$.
+For a unit sampling interval and zero prehistory ($x_k=0$
+for $k<0$), the discrete Gr\"unwald--Letnikov difference
+takes the form~\cite{chatterjee_fractional-order_2020,reed_fractional_2022}
+
+\begin{align*}
+    \Delta^{\alpha_i}x_{i,k}
+    &=\sum_{j=0}^{k}\psi(\alpha_i,j)x_{i,k-j},
+    \qquad \psi(\alpha_i,j)=(-1)^j\binom{\alpha_i}{j},
+    \\ \binom{\alpha_i}{0}&=1,\qquad
+    \binom{\alpha_i}{j}=
+    \frac{\alpha_i(\alpha_i-1)\cdots(\alpha_i-j+1)}{j!},
+    \quad j\geq1,
+\end{align*}
+where $j\in\mathbb{Z}_{\geq0}$ denotes
+the lag, $j!$ its factorial and $\psi(\alpha_i,j)\in\mathbb{R}$
+the lag coefficient. A sampling interval $h\in\mathbb{R}_{>0}$
+introduces the factor $h^{-\alpha_i}$. For $h=1$, the current
+sample has unit weight and $\alpha_i$ determines the weights
+of past samples. The first three coefficients are $\psi(\alpha_i,0)=1$,
+$\psi(\alpha_i,1)=-\alpha_i$, and
+$\psi(\alpha_i,2)=\alpha_i(\alpha_i-1)/2$.
+Integer orders recover ordinary finite differences since
+$\psi(\alpha_i,j)=0$ for $j>\alpha_i$. For noninteger orders,
+the weights decay algebraically and can extend over the
+entire history~\cite{reed_fractional_2022}.
+
+The vector of orders
+$\alpha=[\alpha_1,\ldots,\alpha_{n_x}]^\top
+\in\mathbb{R}_{>0}^{n_x}$ allows distinct memory weights across
+states~\cite{reed_fractional_2022}. The operator acts componentwise according to
+\vspace{-0.3 cm}
+\begin{equation}
+    \Delta^\alpha x_k
+    =[\Delta^{\alpha_1}x_{1,k},\ldots,
+    \Delta^{\alpha_{n_x}}x_{n_x,k}]^\top
+    =\sum_{j=0}^{k}\Psi_{j}(\alpha)x_{k-j},
+    \label{eq:background-fos-vector-difference}
+\end{equation}
+where $\Psi_{j}(\alpha)\triangleq\operatorname{diag}
+(\psi(\alpha_1,j),\ldots,\psi(\alpha_{n_x},j))
+\in\mathbb{R}^{n_x\times n_x}$ is the diagonal matrix of
+lag-$j$ weights, with $\Psi_{0}(\alpha)=I_{n_x}$ the identity. For $h=1$, consider the nominal linear discrete-time FOS
+\begin{equation}
+\label{eq:background-fos-dynamics}
+    \Delta^\alpha x_{k+1}=Ax_k+Bu_k,
+\end{equation}
+where $u_k\in\mathbb{R}^{n_u}$ is the control
+input, $n_u\in\mathbb{N}_{>0}$ and $B\in\mathbb{R}^{n_x\times n_u}$
+is the input matrix. Here $A\in\mathbb{R}^{n_x\times n_x}$
+denotes the state coupling matrix. Its role differs from that
+of the state-transition matrix in a first-order LTI system.
+The fractional orders determine the memory weights~\cite{chatterjee_fractional-order_2020,reed_fractional_2022}.
+
+Substituting~\eqref{eq:background-fos-vector-difference} at $k+1$
+into~\eqref{eq:background-fos-dynamics} gives
+$\sum_{j=0}^{k+1}\Psi_{j}(\alpha)x_{k+1-j}=Ax_k+Bu_k$.
+Since $\Psi_{0}(\alpha)=I_{n_x}$, the recurrence can be written as
+\begin{equation}
+    x_{k+1}
+    =Ax_k+Bu_k-\sum_{j=1}^{k+1}\Psi_{j}(\alpha)x_{k+1-j}
+    =\sum_{j=0}^{k}A_jx_{k-j}+Bu_k,
+    \label{eq:background-fos-recursive}
+\end{equation}
+where the lag matrices $A_j\in\mathbb{R}^{n_x\times n_x}$ satisfy
+\begin{equation}
+\label{eq:background-fos-recursive-matrices}
+    A_0=A+\operatorname{diag}
+    (\alpha_1,\ldots,\alpha_{n_x}),
+    \qquad
+    A_j=-\Psi_{j+1}(\alpha),\quad j\geq1.
+\end{equation}
+The current-state coefficient $A_0$ follows from
+$\psi(\alpha_i,1)=-\alpha_i$. The diagonal matrices $A_j$
+for $j\geq1$ weight past states. For noninteger orders, the
+number of terms in the direct recurrence grows with time.
+\subsubsection{Finite-memory approximation}
+
+Simple truncation retains the $L\in\mathbb{N}_{>0}$ most recent
+states, including $x_k$. Given the untruncated FOS history
+and input $u_k$, the one-step prediction is
+\begin{equation}
+    \hat{x}_{1\mid k}^{(L)}
+    =\sum_{j=0}^{L-1}A_jx_{k-j}+Bu_k,
+    \label{eq:background-fos-truncated}
+\end{equation}
+where $\hat{x}_{1\mid k}^{(L)}\in\mathbb{R}^{n_x}$ predicts $x_{k+1}$
+and the lag matrices $A_j$ satisfy~\eqref{eq:background-fos-recursive-matrices}.
+This multivariate autoregressive (MVAR) model of order $L$
+with an external input uses a fixed number of terms~\cite{chatterjee_fractional-order_2020}.
+
+In~\eqref{eq:online-mpc}, $\phi\in\mathcal{P}_L$
+encodes $A$, $B$ and $\alpha$. At each sampling instant,
+MPC initializes $\hat{f}_{\phi,L}$ with the latest $L$
+measured or estimated states and uses zeros only for samples
+preceding the initial time. Within the horizon, $\mathcal{H}$ advances
+the history using each input and predicted state.
+
+Subtracting~\eqref{eq:background-fos-truncated}
+from~\eqref{eq:background-fos-recursive} gives
+\vspace{-0.4 cm}
+\begin{equation*}
+    e_{L,k+1}\triangleq x_{k+1}-\hat{x}_{1\mid k}^{(L)}
+    =\sum_{j=L}^{k}A_jx_{k-j}
+    =-\sum_{j=L+1}^{k+1}\Psi_{j}(\alpha)x_{k+1-j},
+\end{equation*}
+where $e_{L,k+1}\in\mathbb{R}^{n_x}$
+is the one-step truncation residual along the untruncated
+trajectory. It depends on $\alpha$, $L$ and the history and
+vanishes for $L>k$ under zero prehistory. Recursive predictions
+propagate earlier errors. A distinct reference system can
+introduce further model mismatch.
+
+Let $x_k^{(L)}\in\mathbb{R}^{n_x}$ denote the state predicted
+in physical coordinates. For fixed $A$, $B$, $\alpha$ and $L$,
+the truncated model, with augmented state
+$z_k^{(L)}\triangleq[(x_k^{(L)})^\top,\ldots,
+(x_{k-L+1}^{(L)})^\top]^\top\in\mathbb{R}^{Ln_x}$,
+admits the LTI realization
+\vspace{-0.2 cm}
+\begin{equation}
+    z_{k+1}^{(L)}=F_Lz_k^{(L)}+G_Lu_k,\qquad
+    x_k^{(L)}=C_Lz_k^{(L)},
+    \label{eq:background-fos-augmented-dynamics}
+\end{equation}
+where $F_L\in\mathbb{R}^{Ln_x\times Ln_x}$
+has first block row $[A_0,\ldots,A_{L-1}]$, identity blocks
+on the first block subdiagonal and zeros elsewhere. This
+block-companion structure shifts the state history by one step.
+The input and state-selection matrices are
+$G_L=[B^\top,\,0_{n_u\times(L-1)n_x}]^\top
+\in\mathbb{R}^{Ln_x\times n_u}$ and
+$C_L=[I_{n_x},\,0_{n_x\times(L-1)n_x}]
+\in\mathbb{R}^{n_x\times Ln_x}$,
+where $0_{p\times q}\in\mathbb{R}^{p\times q}$ denotes a zero
+matrix for $p,q\in\mathbb{Z}_{\geq0}$. The LTI model reproduces the truncated recurrence exactly and supports state-space MPC~\cite{chatterjee_fractional-order_2020,reed_fractional_2022}.
+
+\subsubsection{Implications for MPC and model complexity}
+
+With convex quadratic costs and polyhedral constraints,
+the augmented LTI predictor yields a convex
+QP~\cite{axehill_controlling_2015}. Although the augmented
+state dimension grows with $L$, the number of decision
+variables depends on the MPC formulation. Sparse formulations
+may retain augmented or physical states, while full condensing
+eliminates predicted states as explicit decision variables
+(Section~\ref{subsec:sparse_condensed_mpc}).
+
+Under simple truncation, additional memory may affect
+the free response and QP preparation even when the
+condensed Hessian and constraint matrix remain invariant
+(Section~\ref{subsec:sparse_condensed_mpc}).
+
+A longer memory alone cannot guarantee a prescribed
+prediction accuracy or closed-loop performance.
+Under suitable assumptions, offset-free fractional-order
+MPC can treat approximation errors as bounded additive
+disturbances~\cite{ntouskas_model_2018}. For constrained
+discrete-time FOSs, tube-based MPC provides conditions
+for asymptotic stability, recursive feasibility and
+constraint satisfaction~\cite{sopasakis_stabilising_2017}.
+
+These considerations motivate the joint assessment of
+predictive fidelity, closed-loop performance, constraint
+satisfaction and computational requirements
+in~\eqref{eq:complexity-aware-model-selection}.
+\section{Optimization}
+\label{sec:optimization}
+
+Optimization provides the mathematical framework used by Model Predictive Control (MPC) to select control actions while accounting for performance objectives and operational constraints. This section introduces the principal classes of optimization problems, focuses on the quadratic programs (QPs) arising in linear MPC, and reviews the optimality conditions and numerical solution methods relevant to computational complexity analysis.
+
+\subsection{Mathematical Formulation and Problem Classes}
+\label{subsec:optimization-problem-classes}
+
+Consider the general constrained optimization
+problem~\cite{boyd_convex_2004}
+\begin{equation}
+\label{eq:background-general-optimization}
+\begin{aligned}
+    \min_{z\in\mathbb{R}^{n_z}}\quad & J(z;\theta) \\
+    \text{subject to}\quad & g(z;\theta)\leq 0, \quad c(z;\theta)=0,
+\end{aligned}
+\end{equation}
+where $z\in\mathbb{R}^{n_z}$ is the
+decision vector and
+$\theta\in\Theta\subseteq\mathbb{R}^{n_\theta}$
+collects the known problem parameters, with
+$n_z,n_\theta\in\mathbb{N}_{>0}$.
+The objective and constraint functions are
+$J:\mathbb{R}^{n_z}\times\Theta\to\mathbb{R}$,
+$g:\mathbb{R}^{n_z}\times\Theta\to\mathbb{R}^{m_g}$,
+and
+$c:\mathbb{R}^{n_z}\times\Theta\to\mathbb{R}^{m_c}$,
+where $m_g,m_c\in\mathbb{Z}_{\geq0}$ denote the numbers
+of inequality and equality constraints, respectively.
+Inequalities apply componentwise, and $\theta$ remains
+fixed within each optimization instance but may vary
+between MPC sampling instants.
+
+For an unconstrained differentiable objective, any local
+minimizer $z^\star\in\mathbb{R}^{n_z}$ satisfies
+$\nabla_z J(z^\star;\theta)=0$. Under convexity,
+stationarity also guarantees global optimality.
+Constrained optimality additionally requires primal
+feasibility and may involve active constraints and
+associated Lagrange multipliers. If $J$ and each
+component of $g$ are convex in $z$ and $c$ is affine
+in $z$, the problem is convex and every local minimizer
+is globally optimal~\cite{boyd_convex_2004}.
+
+Optimization problems differ in their objective and
+constraint structure. Linear programs (LPs) have affine
+objectives and constraints, whereas quadratic programs
+(QPs) have quadratic objectives and affine constraints.
+Quadratically constrained quadratic programs (QCQPs)
+also permit quadratic inequalities and may be nonconvex. Second-order cone programs (SOCPs)
+involve second-order cone constraints, while semidefinite
+programs (SDPs) involve positive-semidefinite matrix
+constraints. Among these classes, convex QPs constitute
+the focus of this research due to their role in linear
+MPC~\cite{boyd_convex_2004}.
+
+
+\subsection{Quadratic and Multiparametric Quadratic Programming}
+\label{subsec:optimization-mpqp}
+
+Full condensing eliminates the dynamic equalities in linear MPC
+(Section~\ref{subsec:sparse_condensed_mpc}). For a fixed predictive
+model, the resulting QP can depend on the measured state, retained
+history, or reference signals through an online parameter $\theta$.
+Consider the strictly convex multiparametric quadratic program (mpQP)
+\begin{equation}
+\label{eq:background-mpqp}
+\begin{aligned}
+    \min_{z\in\mathbb{R}^{n_z}}\quad &
+        \frac{1}{2}z^\top Hz+f(\theta)^\top z \\
+    \text{subject to}\quad &
+        Gz\leq b(\theta),
+\end{aligned}
+\end{equation}
+with $H\succ0,\qquad
+    f(\theta)=f_0+M_f\theta,\qquad
+    b(\theta)=b_0+M_b\theta,\qquad
+    \theta\in\Theta,$ where $z\in\mathbb{R}^{n_z}$ is the decision vector,
+$\Theta=\Theta_{\phi,L}\subseteq\mathbb{R}^{n_\theta}$ is the parameter
+domain of the candidate $(\phi,L)$, and $m\in\mathbb{N}_{>0}$ counts
+the inequalities. The problem data satisfy
+\[
+\begin{aligned}
+    H&\in\mathbb{R}^{n_z\times n_z}, &
+    f_0,f(\theta)&\in\mathbb{R}^{n_z}, &
+    M_f&\in\mathbb{R}^{n_z\times n_\theta},\\
+    G&\in\mathbb{R}^{m\times n_z}, &
+    b_0,b(\theta)&\in\mathbb{R}^{m}, &
+    M_b&\in\mathbb{R}^{m\times n_\theta}.
+\end{aligned}
+\]
+For a fixed candidate and formulation, $H,G,M_f,M_b,f_0,b_0$
+remain constant as $\theta$ varies. Changing the predictor can
+alter both these data and the admissible parameter domain
+$\Theta_{\phi,L}$ (Section~\ref{subsec:expected-fidelity-real-time-feasibility}).
+
+The symmetric Hessian $H$ determines the curvature of the objective
+and affects numerical conditioning. The rows of $G$ and the bounds
+$b(\theta)$ define the feasible polyhedron. Positive definiteness
+of $H$ guarantees a unique minimizer for every feasible instance.
+General convex QPs allow $H\succeq0$ and may admit multiple minimizers.
+\vspace{-0.2 cm}
+\subsection{KKT Conditions and Active Constraints}
+\label{subsec:optimization-kkt}
+
+For the convex QP in~\eqref{eq:background-mpqp},
+the affine constraints ensure that the
+Karush--Kuhn--Tucker (KKT) conditions are necessary
+and sufficient for optimality~\cite{boyd_convex_2004}.
+A point $z^\star\in\mathbb{R}^{n_z}$ is globally
+optimal if and only if there exists a vector of
+Lagrange multipliers $\lambda^\star\in\mathbb{R}^{m}$
+satisfying
+\begin{equation}
+\label{eq:background-qp-kkt}
+\begin{aligned}
+    Hz^\star+f(\theta)+G^\top\lambda^\star &=0,
+    &&\text{(stationarity)}\\
+    Gz^\star-b(\theta)&\leq0,
+    &&\text{(primal feasibility)}\\
+    \lambda^\star&\geq0,
+    &&\text{(dual feasibility)}\\
+    \lambda_i^\star
+    \bigl(G_i z^\star-b_i(\theta)\bigr)&=0,
+    &&\text{(complementary slackness)}
+\end{aligned}
+\end{equation}
+where the last condition holds for every
+$i\in\{1,\ldots,m\}$,
+$G_i\in\mathbb{R}^{1\times n_z}$ denotes the
+$i$th row of $G$, and $b_i(\theta)\in\mathbb{R}$
+is the corresponding constraint bound.
+
+An inequality is active at $z^\star$ if
+$G_i z^\star=b_i(\theta)$. Complementary slackness
+implies that a strictly positive multiplier requires
+an active constraint, although an active constraint
+may have a zero multiplier.
+
+Active-set methods maintain a working set
+$\mathcal{W}\subseteq\{1,\ldots,m\}$ of inequalities
+temporarily enforced as equalities. Let
+$r=|\mathcal{W}|\in\{0,\ldots,m\}$,
+$G_{\mathcal{W}}\in\mathbb{R}^{r\times n_z}$ and
+$b_{\mathcal{W}}(\theta)\in\mathbb{R}^{r}$ denote
+the working-set cardinality, corresponding constraint
+submatrix and bound vector, respectively.
+The KKT system for the resulting equality-constrained
+subproblem is
+\vspace{-0.3cm}
+\begin{equation}
+\label{eq:background-active-set-kkt-system}
+\begin{bmatrix}
+    H & G_{\mathcal{W}}^\top\\
+    G_{\mathcal{W}} & 0_{r\times r}
+\end{bmatrix}
+\begin{bmatrix}
+    z_{\mathcal{W}}\\
+    \lambda_{\mathcal{W}}
+\end{bmatrix}
+=
+\begin{bmatrix}
+    -f(\theta)\\
+    b_{\mathcal{W}}(\theta)
+\end{bmatrix},
+\end{equation}
+where $z_{\mathcal{W}}\in\mathbb{R}^{n_z}$ and
+$\lambda_{\mathcal{W}}\in\mathbb{R}^{r}$ denote
+the candidate solution and associated multipliers.
+
+Under $H\succ0$, the KKT matrix is nonsingular
+if and only if $G_{\mathcal{W}}$ has full row rank.
+For a fixed working set satisfying this condition,
+the KKT matrix remains constant and its right-hand
+side depends affinely on $\theta$. Consequently,
+both $z_{\mathcal{W}}$ and $\lambda_{\mathcal{W}}$
+depend affinely on the online parameter.
+
+If $Gz_{\mathcal{W}}\leq b(\theta)$ and
+$\lambda_{\mathcal{W}}\geq0$, assigning zero
+multipliers to constraints outside $\mathcal{W}$
+satisfies~\eqref{eq:background-qp-kkt} and establishes
+global optimality. Otherwise, the algorithm may
+update the working set according to its feasibility
+and optimality tests. The resulting working-set
+sequences provide the basis for complexity
+certification over prescribed parameter
+domains~\cite{arnstrom_unifying_2022}.
+
+\subsection{Main Quadratic Programming Solver Families}
+\label{subsec:optimization-qp-solvers}
+
+The three solver families below differ in how they enforce feasibility
+and in the work they perform at each iteration.
+
+\subsubsection{Active-set methods}
+
+At iteration $\ell\in\mathbb{Z}_{\geq0}$, the working set
+$\mathcal{W}^{(\ell)}\subseteq\{1,\ldots,m\}$ specifies the equalities
+\begin{equation}
+\label{eq:background-active-set-working-set}
+    G_{\mathcal{W}^{(\ell)}}z
+    =b_{\mathcal{W}^{(\ell)}}(\theta),
+\end{equation}
+where the subscripts select the corresponding rows
+and bounds. If $G_{\mathcal{W}^{(\ell)}}$ has full row rank, the candidate
+from~\eqref{eq:background-active-set-kkt-system} has affine constraint
+residuals and multipliers for that working set. Their signs identify
+the parameters for which the candidate satisfies the KKT conditions
+with zero multipliers outside the working set.
+
+Primal methods typically maintain primal feasibility, while dual
+methods maintain dual feasibility as they restore primal feasibility.
+The working-set sequence determines which linear systems the solver
+must solve and which factorizations it can update. Warm starts reuse
+information from previous solves, as in qpOASES~\cite{ferreau_qpoases_2014}.
+A worst-case bound must cover the permitted initializations.
+Existing methods bound iterations and floating-point operations for
+specific dual active-set solvers~\cite{cimini_exact_2017} and analyze
+working-set sequences over prescribed parameter
+domains~\cite{arnstrom_unifying_2022}.
+
+\subsubsection{Interior-point methods}
+
+For a strictly feasible instance of~\eqref{eq:background-mpqp}, the central path of a primal--dual interior-point method satisfies $Hz+f(\theta)+G^\top\lambda=0$, $Gz+s-b(\theta)=0$, $\lambda_i s_i=\mu,\ i=1,\ldots,m$, $s,\lambda>0$, where $s,\lambda\in\mathbb{R}_{>0}^{m}$ denote the slacks and multipliers, respectively, and $\mu\in\mathbb{R}_{>0}$ is the barrier parameter. As $\mu\to0$, the products $\lambda_i s_i$ approach zero. Computing Newton directions requires linear solves whose cost depends on factorization, sparsity, and conditioning. Exploiting the stagewise structure of MPC can reduce this cost~\cite{wang_fast_2010}.
+
+\subsubsection{Projected-gradient methods}
+
+For a nonempty feasible set
+$\mathcal{C}(\theta)=\{z\in\mathbb{R}^{n_z}:Gz\leq b(\theta)\}$,
+the projected-gradient iteration for~\eqref{eq:background-mpqp} is
+\begin{equation}
+\label{eq:background-projected-gradient}
+    z^{(\ell+1)}
+    =
+    \Pi_{\mathcal{C}(\theta)}
+    \left(
+        z^{(\ell)}
+        -\eta(Hz^{(\ell)}+f(\theta))
+    \right),
+\end{equation}
+where $z^{(\ell)}\in\mathbb{R}^{n_z}$ is the current
+iterate and $\Pi_{\mathcal{C}(\theta)}$ denotes Euclidean projection.
+For $H\succ0$, any fixed step size
+$\eta\in(0,2/\lambda_{\max}(H))$ ensures convergence, with
+$\lambda_{\max}(H)$ the largest eigenvalue of $H$.
+
+Projection onto a box reduces to clipping each component to its
+bounds. A general polyhedron may require a separate optimization
+problem. Accelerated methods can improve convergence rates and admit
+iteration bounds for a prescribed accuracy in input-constrained
+linear-quadratic MPC~\cite{richter_computational_2012}.
+
+\subsubsection{Computational considerations for MPC}
+
+Solver comparisons must account for solution accuracy and work per
+iteration. An iteration bound alone cannot certify execution time on
+a given platform. The preliminary experiments focus on active-set
+methods to examine how QP structure affects both the working-set
+sequence and the cost of each linear solve.
+
+\subsection{Sparse and Condensed MPC Formulations}
+\label{subsec:sparse_condensed_mpc}
+
+For the linear MPC problem in~\eqref{eq:background-standard-mpc},
+sparse and fully condensed formulations yield the same optimal inputs
+but differ in dimension and sparsity~\cite{axehill_controlling_2015}.
+For a horizon $N\in\mathbb{N}_{>0}$ and known initial state
+$\hat{x}_0\in\mathbb{R}^{n_x}$, the sparse formulation uses
+\begin{equation*}
+    z_{\mathrm{s}}=[X^\top,U^\top]^\top\in\mathbb{R}^{N(n_x+n_u)},
+\end{equation*}
+where $X=[\hat{x}_1^\top,\ldots,\hat{x}_N^\top]^\top
+\in\mathbb{R}^{Nn_x}$ and $U=[u_0^\top,\ldots,u_{N-1}^\top]^\top
+\in\mathbb{R}^{Nn_u}$. The cost yields a block-diagonal Hessian.
+Ordering states and inputs by stage reveals the block-banded structure
+of the dynamic equalities. Riccati recursions exploit this structure,
+allowing suitable interior-point methods to achieve linear arithmetic
+cost per iteration in $N$ for fixed $n_x$ and $n_u$~\cite{rao_application_1998}.
+
+Full condensing eliminates the predicted states by recursive substitution,
+\begin{equation}
+\label{eq:background-condensed-prediction}
+    X=\Phi\hat{x}_0+\Gamma U=w+\Gamma U,
+\end{equation}
+where $\Phi\in\mathbb{R}^{Nn_x\times n_x}$ and
+$\Gamma\in\mathbb{R}^{Nn_x\times Nn_u}$ are the state and input
+prediction matrices. The free response
+$w=\Phi\hat{x}_0\in\mathbb{R}^{Nn_x}$ describes the evolution under
+zero future inputs. The forced response $\Gamma U$ captures the
+contribution of the planned inputs.
+
+For zero-reference regulation, the stacked weights are
+\begin{equation*}
+    \bar{Q}=\operatorname{diag}(I_{N-1}\otimes Q,P)
+    \in\mathbb{R}^{Nn_x\times Nn_x},\qquad
+    \bar{R}=I_N\otimes R\in\mathbb{R}^{Nn_u\times Nn_u},
+\end{equation*}
+where $I_m$ denotes the identity matrix of order
+$m$ and $\otimes$ the Kronecker product~\cite{mcinerney_horizon-independent_2023}.
+For $N=1$, $\bar{Q}=P$. Substituting~\eqref{eq:background-condensed-prediction}
+into the cost and omitting terms independent of $U$ gives, under the
+convention of~\eqref{eq:background-mpqp},
+\begin{equation}
+\label{eq:background-condensed-qp-data}
+    H_{\mathrm{c}}=2(\Gamma^\top\bar{Q}\Gamma+\bar{R}),
+    \qquad f_{\mathrm{c}}(w)=2\Gamma^\top\bar{Q}w,
+\end{equation}
+where $H_{\mathrm{c}}\in\mathbb{R}^{Nn_u\times Nn_u}$
+and $f_{\mathrm{c}}(w)\in\mathbb{R}^{Nn_u}$. Since $\bar{Q}\succeq0$
+and $\bar{R}\succ0$, the condensed Hessian satisfies $H_{\mathrm{c}}\succ0$.
+
+For $m_X,m_U\in\mathbb{Z}_{\geq0}$, let $G_xX\leq b_x$ and
+$G_uU\leq b_u$ collect the state and input constraints, with
+$G_x\in\mathbb{R}^{m_X\times Nn_x}$,
+$G_u\in\mathbb{R}^{m_U\times Nn_u}$,
+$b_x\in\mathbb{R}^{m_X}$, and $b_u\in\mathbb{R}^{m_U}$.
+Substitution gives
+\begin{equation}
+\label{eq:background-condensed-constraints}
+    \underbrace{
+    \begin{bmatrix}
+        G_x\Gamma\\
+        G_u
+    \end{bmatrix}}_{G_{\mathrm{c}}}
+    U
+    \leq
+    \underbrace{
+    \begin{bmatrix}
+        b_x-G_xw\\
+        b_u
+    \end{bmatrix}}_{b_{\mathrm{c}}(w)}.
+\end{equation}
+Here $G_{\mathrm{c}}\in\mathbb{R}^{(m_X+m_U)\times Nn_u}$ and
+$b_{\mathrm{c}}(w)\in\mathbb{R}^{m_X+m_U}$. For a fixed predictor,
+$w$ enters $f_{\mathrm{c}}(w)$ and $b_{\mathrm{c}}(w)$ affinely,
+while $H_{\mathrm{c}}$ and $G_{\mathrm{c}}$ remain constant.
+
+Full condensing reduces the decision dimension but generally increases
+matrix density. Alternative transformations can preserve
+sparsity~\cite{jerez_sparse_2012}, and partial condensing eliminates
+selected states to balance dimension and sparsity~\cite{axehill_controlling_2015}.
+Preconditioning can improve first-order convergence when the Hessian
+is poorly conditioned~\cite{mcinerney_horizon-independent_2023}.
+
+\subsubsection{Implications of finite-memory predictors}
+
+For the predictor in~\eqref{eq:background-fos-truncated} with known
+initial history, a sparse formulation with augmented states uses
+$N(Ln_x+n_u)$ variables. Retaining only future physical states and
+inputs uses $N(n_x+n_u)$. At sampling instant
+$t\in\mathbb{Z}_{\geq0}$, the latter formulation separates unknown
+states from the known history through
+\begin{equation}
+\label{eq:background-fos-sparse-dynamics}
+    \hat{x}_{k+1}
+    -\sum_{j=0}^{\min\{L-1,k-1\}}
+        A_j\hat{x}_{k-j}
+    -Bu_k
+    =
+    \sum_{j=k}^{L-1}A_jx_{t+k-j},
+\end{equation}
+where $k=0,\ldots,N-1$ and empty sums equal zero.
+The right-hand side uses measured or estimated states, with zero
+prehistory for negative indices. Each row of block equations involves at
+most $\min\{L,N-1\}$ earlier predicted states, in addition to
+$\hat x_{k+1}$ and $u_k$. Increasing $L$ can therefore
+widen the band of the dynamic equalities without increasing the
+decision dimension.
+
+Full condensing leaves $Nn_u$ variables. For an initial history
+$z_t^{(L)}\in\mathbb{R}^{Ln_x}$, the prediction becomes
+$  X=\Gamma_L U+w_L,
+    \qquad
+    w_L=\Phi_L z_t^{(L)},$
+where $\Gamma_L\in\mathbb{R}^{Nn_x\times Nn_u}$
+maps future inputs to the forced response and
+$\Phi_L\in\mathbb{R}^{Nn_x\times Ln_x}$ maps the history to the free
+response $w_L\in\mathbb{R}^{Nn_x}$.
+
+For simple truncation with fixed $A$, $B$, $\alpha$, and $N$,
+$\Gamma_L$ remains invariant for $L\geq N-1$
+(Proposition~\ref{prop:invariance}). With fixed weights
+and a common representation of the physical constraints,
+\eqref{eq:background-condensed-qp-data} and~\eqref{eq:background-condensed-constraints}
+then give the same $H_{\mathrm{c}}$ and $G_{\mathrm{c}}$ for all such
+lengths. The free response can still change the linear cost term,
+the constraint bounds, and the work required to prepare the QP.
+
+For an admissible history set $\Theta_L\subseteq\mathbb{R}^{Ln_x}$,
+the free-response domain $\Theta_L^w=\Phi_L(\Theta_L)$ lies in
+$\mathbb{R}^{Nn_x}$ for every $L$. Its geometry can still change
+with $L$, affecting the domain that a complexity certificate must
+cover (Section~\ref{sec:computational_complexity_analysis_certification}).
+Computational efficiency depends on the solver and target
+architecture~\cite{jerez_embedded_2014}. Execution-time guarantees
+must account for the QP family, implementation, and hardware~\cite{arnstrom_exact_2023}.
+
+\subsection{Illustrative Numerical Experiment}
+\label{subsec:optimization_numerical_experiments}
+
+A sparse LTI MPC benchmark examines how state dimension and dynamical
+coupling affect KKT sparsity and the performance of a primal active-set
+solver. The 30 configurations combine six state dimensions
+with five coupling patterns at $N=20$
+(Figure~\ref{fig:lti_coupling_structures}). For each dimension,
+all patterns share the same input matrix and initial state.
+Some coupling patterns coincide at $n_x=3$.
+Appendix~\ref{app:lti_sparse} details the MATLAB implementation, KKT
+nonzero counts, and timing protocol.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]
+    {chapters/content/mpc_sparse_lti_figures/03_spy_A_nx20.pdf}
+    \caption{Sparsity patterns of the state-transition matrices
+    for the five coupling structures ($n_x=20$). Each marker
+    represents a nonzero entry.}
+    \label{fig:lti_coupling_structures}
+\end{figure}
+
+Across the 30 cases, the solver requires two to seven iterations,
+with no monotonic trend in $n_x$. Median solve times generally
+increase with dimension, particularly for dense and randomly sparse
+models. Table~\ref{tab:lti_mpc_sparsity_results} compares the five
+patterns at the largest state dimension.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Computational performance of the LTI MPC benchmark
+    for $n_x=100$, $n_u=33$, and $N=20$.}
+    \label{tab:lti_mpc_sparsity_results}
+    \small
+    \begin{tabular}{lrrrrr}
+        \toprule
+        Structure & $100\operatorname{dens}(A)$ &
+        $\operatorname{nnz}(K_f)$ & $N_{\mathrm{iter}}$ &
+        $T_{\mathrm{med}}$ & $\tau_{\mathrm{iter}}$ \\
+        & (\%) & & & (ms) & (ms) \\
+        \midrule
+        Diagonal      & 1.00   & 142960 & 2 & 68.17  & 34.09 \\
+        Tridiagonal   & 2.98   & 150880 & 2 & 57.00  & 28.50 \\
+        Band-2        & 4.94   & 158720 & 2 & 65.93  & 32.97 \\
+        Random sparse & 20.00  & 218558 & 4 & 291.37 & 72.84 \\
+        Dense         & 100.00 & 538357 & 5 & 399.16 & 79.83 \\        
+        \bottomrule
+    \end{tabular}
+
+    \par\smallskip
+    \begin{minipage}{0.96\linewidth}
+        \footnotesize
+        $\operatorname{dens}(A)=\operatorname{nnz}(A)/n_x^2$ denotes
+        matrix density. $\operatorname{nnz}(K_f)$ counts nonzeros in
+        the final assembled KKT matrix before factorization.
+        $T_{\mathrm{med}}$ is the median of three batch means,
+        $N_{\mathrm{iter}}$ counts solver iterations, and
+        $\tau_{\mathrm{iter}}=T_{\mathrm{med}}/N_{\mathrm{iter}}$
+        includes solver overhead.
+    \end{minipage}
+\end{table}
+
+At $n_x=100$, the dense case has $3.77$ times as many final KKT
+nonzeros as the diagonal case and takes $5.86$ times as long.
+It requires more iterations and more time per iteration.
+The diagonal, tridiagonal, and Band-2 cases each require two
+iterations, yet the tridiagonal case is fastest despite having
+more nonzeros than the diagonal case. The distribution of nonzeros,
+conditioning, factorization ordering, and solver implementation
+can also influence cost~\cite{axehill_controlling_2015}.
+
+The benchmark uses one realization per dimension and coupling pattern.
+Changing $A$ alters both sparsity and dynamics, and $n_u$ grows with
+$n_x$. These comparisons therefore cannot isolate the effects of
+sparsity or state dimension. The timings exclude QP preparation and
+other feedback operations. They provide no worst-case execution-time
+(WCET) guarantee over the parameter domain, motivating the certification
+methods in Section~\ref{sec:complexity-certification}.
+\vspace{-0.5 cm}
+\section{Computational Complexity Certification}
+\label{sec:complexity-certification}
+
+Average solve times can conceal deadline violations in MPC.
+Complexity certification bounds a solver's work over all
+admissible instances~\cite{cimini_exact_2017,richter_computational_2012}.
+\vspace{-0.3cm}
+\subsection{Real-Time Requirements and Complexity Measures}
+\label{subsec:certification-requirements}
+
+For a fixed candidate $(\phi,L)$, changes in the online parameter
+$\theta\in\Theta=\Theta_{\phi,L}\subseteq\mathbb R^{n_\theta}$
+can alter the active constraints and solver path in~\eqref{eq:background-mpqp}
+even when the Hessian and constraint matrix remain fixed.
+Following Section~\ref{subsec:expected-fidelity-real-time-feasibility},
+let $\mathcal I_\Theta=\{(\theta,\omega)\mid\theta\in\Theta,\,
+\omega\in\Omega(\theta)\}$ cover all admissible histories,
+initializations, and hardware states. For a fixed solver implementation
+$\mathcal S$ and platform $\mathrm{HW}$, the analysis must
+cover termination, including infeasibility detection and
+fallback selection where applicable.
+
+For $q=(\theta,\omega)\in\mathcal I_\Theta$, let
+$N_{\mathrm{iter}}(q)\in\mathbb Z_{\geq0}$ count iterations,
+$C_{\mathrm{op}}(q)\in\mathbb R_{\geq0}$ quantify arithmetic
+work under a fixed convention, such as floating-point operations
+(FLOPs), and $T_{\mathrm{solve}}(q)\in\mathbb R_{\geq0}$ denote
+solver time in seconds. The worst-case algorithmic measures are
+\begin{equation}
+\label{eq:background-worst-case-complexity}
+    N_{\max}(\Theta)\coloneqq
+    \sup_{q\in\mathcal I_\Theta} N_{\mathrm{iter}}(q),
+    \qquad
+    C_{\max}(\Theta)\coloneqq
+    \sup_{q\in\mathcal I_\Theta} C_{\mathrm{op}}(q).
+\end{equation}
+The arithmetic workload decomposes as
+\begin{equation}
+\label{eq:background-solver-operation-count}
+    C_{\mathrm{op}}(q)=C_{\mathrm{init}}(q)
+    +\sum_{\ell=1}^{N_{\mathrm{iter}}(q)} C_\ell(q),
+\end{equation}
+where $C_{\mathrm{init}}(q),C_\ell(q)\in\mathbb{R}_{\geq0}$
+denote initialization and per-iteration costs.
+An iteration bound leaves these costs unspecified. Execution
+time also depends on processor architecture, memory access,
+and implementation~\cite{wang_fast_2010,jerez_embedded_2014}.
+
+The uniform budget $\mathcal{B}$ in Section~\ref{subsec:expected-fidelity-real-time-feasibility}
+covers both preparation and solution. If
+$\overline T_{\mathrm{prep}},\overline T_{\mathrm{solve}}
+\in\mathbb{R}_{\geq0}$ bound these times over $\mathcal I_\Theta$
+for the same candidate, a sufficient test for~\eqref{eq:problem-certified-bound} is
+\begin{equation}
+\label{eq:background-wcet-bound}
+    \overline T_{\mathrm{prep}}+\overline T_{\mathrm{solve}}
+    \leq\mathcal B.
+\end{equation}
+This test can be conservative when the two tasks attain
+their worst cases under different conditions.
+
+\subsection{Approaches to Complexity Certification}
+\label{subsec:certification-approaches}
+
+\noindent\textbf{Analytical bounds.}
+Convergence analysis can bound iterations without enumerating
+instances. For input-constrained linear-quadratic MPC,
+fast-gradient bounds depend on conditioning, algorithm parameters,
+and target accuracy. They may be conservative~\cite{richter_computational_2012}.
+
+\noindent\textbf{Offline parametric certification.}
+Explicit MPC uses regions associated with optimal active sets
+to construct a control law~\cite{tondel_algorithm_2003}.
+Implicit MPC solves the QP online. Offline certification
+partitions the domain by solver path, since different paths can
+reach the same optimal active set. This approach yields exact
+worst-case iteration and FLOP counts for a dual active-set
+solver~\cite{cimini_exact_2017} and extends to several primal
+and dual variants~\cite{arnstrom_unifying_2022}. Initialization,
+including warm starts, stopping rules, and tie-breaking affect
+the paths. The number of regions can make offline analysis costly.
+
+\noindent\textbf{Operation counts and execution time.}
+Sparsity affects the cost of KKT factorizations and updates,
+constraint checks, and search directions even at fixed QP
+dimensions~\cite{axehill_controlling_2015}. Efficient solvers
+exploit this structure~\cite{wang_fast_2010} and the target
+architecture~\cite{jerez_embedded_2014}. For certain implicit
+linear MPC implementations, exact worst-case execution-time
+(WCET) analysis identifies a finite set of QPs covering all
+admissible timing behaviors~\cite{arnstrom_exact_2023}. The
+largest time measured on this set then bounds solver time
+under the specified execution conditions. Preparation still counts towards~\eqref{eq:background-wcet-bound}.
+\vspace{-0.3cm}
+\subsection{Illustrative Numerical Example: Active-Set Complexity}
+\label{subsec:active_set_numerical_example}
+
+This example compares empirical iteration counts with a
+certified worst-case bound for a primal active-set solver.
+The benchmark considers a discrete-time double integrator
+with sampling period $T_s=0.2$~s and state
+$x_k=[p_k,v_k]^\top\in\mathbb{R}^2$, comprising position
+and velocity, where $k\in\mathbb{Z}_{\geq0}$.
+The control input $u_k\in\mathbb{R}$ denotes acceleration.
+
+The MPC controller regulates the state to the origin
+with prediction horizon $N=5$, weights
+$Q=P=\operatorname{diag}(10,1)$ and $R=0.1$,
+input bounds $|u_k|\leq1$, and no state constraints.
+The initial state defines the online parameter
+$\theta=x_0\in\Theta_0=[-2,2]\times[-1.5,1.5]$.
+Appendix~\ref{app:integrator_certificate} details the
+predictive dynamics, condensed mpQP formulation,
+and certification procedure.
+
+Each solve starts from the feasible input sequence
+$U^{(0)}=0\in\mathbb{R}^{5}$ and an empty working set
+$\mathcal{W}_0=\varnothing$. The iteration count
+includes the final optimality check. The numerical
+solver uses primal and dual feasibility tolerances
+of $10^{-9}$.
+
+Starting from $x_0=[2,0]^\top$, the solver requires
+at most five iterations per MPC update over
+30 sampling instants. In comparison, $6\,561$
+independent solves on a uniform $81\times81$ grid
+$\Theta_{\mathrm{grid}}\subset\Theta_0$ yield
+125 distinct working-set sequences and iteration
+counts ranging from one to eight
+(Figure~\ref{fig:parametric_complexity_maps}).
+
+\begin{figure}[!htbp]
+    \centering
+    \begin{minipage}{0.49\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {chapters/content/complexity_figures/complexity_heatmap.pdf}
+        \par\small (a) Iteration count.
+    \end{minipage}\hfill
+    \begin{minipage}{0.49\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]
+        {chapters/content/complexity_figures/sequence_regions.pdf}
+        \par\small (b) Working-set sequence identifier.
+    \end{minipage}
+    \caption{Active-set iteration counts and working-set
+    sequences over the initial-state grid under a common
+    cold start. Equal identifiers denote identical
+    working-set sequences.}
+    \label{fig:parametric_complexity_maps}
+\end{figure}
+
+An independent implementation of the parametric
+certification method~\cite{arnstrom_unifying_2022}
+partitions the full domain $\Theta_0$ using exact
+rational arithmetic, zero tolerances, and the same
+cold start. The lowest constraint-row index resolves
+ties. The resulting 691 terminal subregions correspond
+to 137 distinct working-set sequences. The certified
+maximum is eight iterations, attained at
+$\theta=[-1,1.125]^\top$.
+
+When restricted to the grid, the exact-arithmetic
+algorithm visits only 125 of the 137 sequences.
+Although sampling identifies the maximum iteration
+count in this example, it misses 12 working-set
+sequences. The agreement between the empirical
+and certified maxima therefore does not establish
+complete coverage of the parameter domain.
+
+The certificate applies to the specified algorithm
+in exact arithmetic. Extending the guarantee to
+floating-point implementations and establishing
+worst-case execution-time bounds require separate
+analysis~\cite{arnstrom_exact_2023}.
+
+\subsection{Relevance to Predictive-Model Selection}
+\label{subsec:certification-model-selection}
+
+The double-integrator example illustrates how the
+admissible parameter domain influences the working-set
+sequences that complexity certification must cover.
+For finite-memory MPC, the free-response domain may
+vary with $L$ even when the condensed Hessian and
+constraint matrix remain invariant
+(Section~\ref{subsec:sparse_condensed_mpc}).
+
+This dependence raises the question of whether a
+single iteration certificate can cover several
+memory lengths and how the resulting certification
+effort scales with $L$.
+Section~\ref{sec:computational_complexity_analysis_certification}
+establishes the corresponding conditions.
+\vspace{-0.3cm}
+\section{Related Work and Research Gap}
+\label{sec:related_work_research_gap}
+
+In fractional-order MPC, changing the memory length can affect
+prediction accuracy, closed-loop performance, and online computation
+time even when the QP dimensions remain fixed.
+\vspace{-0.3cm}
+\subsection{Model Approximation and Control}
+Reduced-order MPC can lower the computational cost of controlling
+high-dimensional linear systems. Bounds on model reduction errors
+yield conditions for constraint satisfaction, recursive feasibility,
+and asymptotic stability~\cite{lohning_model_2014}. Robust
+output-feedback MPC also accounts for estimation errors when using
+projection-based reduction~\cite{lorenzetti_linear_2022}.
+In fractional-order MPC, treating the effect of discarded history
+as a bounded disturbance yields analogous conditions for the original
+system~\cite{sopasakis_stabilising_2017}. Estimating the disturbance
+at steady state enables offset-free tracking~\cite{ntouskas_model_2018}.
+\vspace{-0.3cm}
+\subsection{Identification and Neurostimulation}
+Identification methods estimate coefficients and fractional orders
+in multiple-input, single-output systems~\cite{victor_system_2022}.
+Fractional models capture temporal dependencies in neural signals
+and support state estimation and control~\cite{reed_fractional_2022}. A study of
+predictive neurostimulation for seizure mitigation used recorded
+and simulated intracranial electroencephalograms to identify linear
+fractional models~\cite{chatterjee_fractional-order_2020}. The
+Epileptor, a nonlinear model of seizure onset, evolution,
+and termination~\cite{jirsa_nature_2014}, represents one
+possible reference system for evaluating linear predictors
+on simulated data. Both truncation and model mismatch can
+contribute to prediction error.
+\vspace{-0.3cm}
+\subsection{Numerical Formulation and Certification}
+Model order and coupling affect QP sparsity and per-iteration work.
+Solvers can exploit temporal structure~\cite{wang_fast_2010}.
+Variable transformations can preserve sparsity in condensed
+QPs~\cite{jerez_sparse_2012}, and partial condensing balances sparsity
+against QP size~\cite{axehill_controlling_2015}. Horizon-independent
+preconditioners can improve Hessian conditioning~\cite{mcinerney_horizon-independent_2023}.
+Embedded implementations also benefit from matching the algorithm to
+the hardware~\cite{jerez_embedded_2014}.
+
+Fast-gradient methods for input-constrained MPC admit iteration
+bounds for a given accuracy~\cite{richter_computational_2012}.
+For the direct box-constrained method in~\cite{wu_direct_2025}, QP dimension
+and tolerance determine the exact iteration count. Parametric
+analysis yields exact worst-case iteration and operation counts for
+a dual active-set solver~\cite{cimini_exact_2017}. Working-set
+sequences support certification across primal and dual
+methods~\cite{arnstrom_unifying_2022}. Exact worst-case execution
+time (WCET) analysis for a class of implicit linear MPC controllers
+also depends on the implementation and hardware~\cite{arnstrom_exact_2023}.
+
+\vspace{-0.3cm}
+\subsection{Multi-objective MPC Design}
+Balancing control performance and computational cost guides the
+choice of sampling period and horizon~\cite{bachtiar_analytical_2016}.
+In building temperature control, simulations inform similar decisions
+about model order and MPC tuning~\cite{chen_model_2025}.
+
+In a 500~Hz nano-quadcopter study, ASCertain identified QPs for timing
+the dual active-set solver DAQP on an STM32F405. DAQP exceeded 2~ms for
+some states in an axis-aligned box. For the same controller, a tighter domain derived from
+flight data through principal component analysis yielded
+a reported worst-case execution time of
+1.375~ms~\cite{wikner_real-time_2026}. The study relaxed assumptions on the processor state
+and did not explicitly account for finite-precision
+arithmetic, limiting the scope of the timing guarantee. Table~\ref{tab:related_work_comparison}
+summarizes the implications of the reviewed studies for model selection.
+\vspace{0.2cm}
+\begin{table}[!htb]
+    \centering
+    \caption{Evidence from prior work and its implications for selecting a predictive model.}
+    \label{tab:related_work_comparison}
+    \small
+    \setlength{\tabcolsep}{5pt}
+    \renewcommand{\arraystretch}{1.12}
+    \begin{tabularx}{\linewidth}{@{}
+        >{\raggedright\arraybackslash}p{0.245\linewidth}
+        >{\raggedright\arraybackslash}X
+        >{\raggedright\arraybackslash}X@{}}
+        \toprule
+        \textbf{Research area} & \textbf{Contribution}
+        & \textbf{Implication for model selection} \\
+        \midrule
+        Reduced-order MPC~\cite{lohning_model_2014,lorenzetti_linear_2022}
+        & Error bounds support closed-loop guarantees.
+        & Test closed-loop performance on the reference system. \\
+        \addlinespace
+        Fractional-order MPC~\cite{sopasakis_stabilising_2017,ntouskas_model_2018}
+        & Disturbance models account for omitted history in regulation and tracking.
+        & Compare memory lengths under the same control requirements. \\
+        \addlinespace
+        Identification~\cite{victor_system_2022}
+        & Identification yields coefficients and fractional orders.
+        & Evaluate the QP that each identified model induces. \\
+        \addlinespace
+        Neural dynamics~\cite{reed_fractional_2022,chatterjee_fractional-order_2020,jirsa_nature_2014}
+        & Seizure models generate signals for testing predictive neurostimulation.
+        & Test each predictor under the same seizure scenarios. \\
+        \addlinespace
+        QP formulation~\cite{wang_fast_2010,jerez_sparse_2012,axehill_controlling_2015,mcinerney_horizon-independent_2023}
+        & Sparsity affects factorization costs. Conditioning affects convergence.
+        & Track sparsity and conditioning alongside QP dimensions. \\
+        \addlinespace
+        Iteration bounds~\cite{richter_computational_2012,wu_direct_2025}
+        & Accuracy requirements affect the number of iterations.
+        & Compare models at the same solver tolerance. \\
+        \addlinespace
+        Active-set methods~\cite{cimini_exact_2017,arnstrom_unifying_2022}
+        & Online parameters can change the working-set sequence.
+        & Check whether one certificate covers several memory lengths. \\
+        \addlinespace
+        Embedded MPC~\cite{jerez_embedded_2014,arnstrom_exact_2023,wikner_real-time_2026}
+        & Timing guarantees depend on the platform and operating domain.
+        & Include model-dependent preparation in the time budget. \\
+        \addlinespace
+        Controller design~\cite{bachtiar_analytical_2016,chen_model_2025}
+        & Model order, sampling period, and horizon affect cost and performance.
+        & Use certified time bounds to screen candidate predictors. \\
+        \midrule
+        \textbf{Proposed study}
+        & Compare model structures, parameters, orders, and memory lengths.
+        & Minimize closed-loop cost subject to fidelity, constraint, and timing limits. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\vspace{-0.5cm}
+\subsection{Research Gap}
+
+The reviewed literature provides methods for predictive-model
+approximation, computationally efficient MPC, and optimization
+complexity certification. However, the relationship between
+retained memory, predictive fidelity, closed-loop performance,
+and certifiable online computational requirements remains
+insufficiently characterized for fractional-order MPC.
+
+In particular, the invariance of the condensed Hessian and
+constraint matrix beyond a finite memory length raises two
+questions. How does the geometry of the free-response domain
+affect the scalability of complexity certification? How does
+additional memory influence preparation and solution times
+once these matrices remain fixed? These questions motivate the investigation of predictive-model
+selection under certified computation budgets, accounting
+for both QP preparation and solution.
